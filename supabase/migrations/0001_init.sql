@@ -3,7 +3,7 @@
 -- (3072 is too big for a pgvector HNSW index, max 2000). If the team picks a
 -- model with another size, change vector(768) here and in match_chunks before seeding.
 
-create extension if not exists vector;
+create extension if not exists vector with schema extensions;
 
 create table courses (
   id uuid primary key default gen_random_uuid(),
@@ -93,7 +93,9 @@ create or replace function match_chunks(
   match_count int default 5
 )
 returns table (id uuid, topic_id uuid, content text, source text, page int, similarity float)
-language sql stable as $$
+language sql stable
+set search_path = public, extensions
+as $$
   select c.id, c.topic_id, c.content, c.source, c.page,
          1 - (c.embedding <=> query_embedding) as similarity
   from chunks c
@@ -124,10 +126,10 @@ create policy "library read" on past_questions for select to authenticated using
 -- them with the service role key and send PublicQuestion (no answer) to the client.
 
 create policy "own rows" on attempts for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own rows" on mastery for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own rows" on plans for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own rows" on exam_results for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));

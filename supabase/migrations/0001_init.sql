@@ -1,6 +1,7 @@
 -- Frozen schema for the hackathon. Only person 3 changes it, and lib/types.ts with it.
--- Embedding size 1024 fits bge-m3 and multilingual-e5-large. If the team picks a
--- model with another size, change vector(1024) here and in match_chunks before seeding.
+-- Embedding size 768: Google gemini-embedding-001 with outputDimensionality=768
+-- (3072 is too big for a pgvector HNSW index, max 2000). If the team picks a
+-- model with another size, change vector(768) here and in match_chunks before seeding.
 
 create extension if not exists vector;
 
@@ -24,7 +25,7 @@ create table chunks (
   content text not null,
   source text not null,
   page int,
-  embedding vector(1024)
+  embedding vector(768)
 );
 create index chunks_embedding_idx on chunks using hnsw (embedding vector_cosine_ops);
 
@@ -86,7 +87,7 @@ create table exam_results (
 
 -- Vector search used by retrieval. Returns the closest chunks of one course.
 create or replace function match_chunks(
-  query_embedding vector(1024),
+  query_embedding vector(768),
   p_course_id uuid,
   p_topic_id uuid default null,
   match_count int default 5

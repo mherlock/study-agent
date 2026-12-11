@@ -3,7 +3,8 @@
 Exam-anchored study planning for students: diagnostic, plan to the exam date, practice
 with cited sources, mock exams from past exams, and a retake plan after a failed exam.
 
-Stack: Next.js (TypeScript) on Vercel, Supabase (Postgres + pgvector, anonymous login).
+Stack: Next.js (TypeScript) on Vercel, Supabase (Postgres + pgvector, anonymous login),
+Ollama for the LLM (`lib/ai/ollama.ts`), Google AI Studio for embeddings (`lib/ai/embed.ts`, 768 dims).
 
 ## Run locally
 ```bash

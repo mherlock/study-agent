@@ -1,0 +1,153 @@
+// Single source of truth for data shapes. Only person 3 changes this file.
+// DB rows use snake_case to match Postgres columns exactly.
+// Mastery and scores are stored 0..1; the UI shows them as percentages.
+
+export type UUID = string;
+
+// ---------- Database rows (mirror supabase/migrations/0001_init.sql) ----------
+
+export interface Course {
+  id: UUID;
+  name: string;
+  exam_date: string | null; // ISO date, e.g. "2027-01-20"
+}
+
+export interface Topic {
+  id: UUID;
+  course_id: UUID;
+  name: string;
+  exam_weight: number; // share of exam points, 0..1, sums to ~1 per course
+}
+
+export interface Chunk {
+  id: UUID;
+  course_id: UUID;
+  topic_id: UUID | null;
+  content: string;
+  source: string; // file name, e.g. "predavanje-03.pdf"
+  page: number | null;
+  // embedding is only read inside SQL (match_chunks), never sent to the client
+}
+
+export interface PastQuestion {
+  id: UUID;
+  course_id: UUID;
+  topic_id: UUID | null;
+  text: string;
+  points: number;
+  year: number | null;
+}
+
+export type QuestionType = "mcq" | "short";
+
+export interface RubricItem {
+  criterion: string; // what a correct answer must contain
+  points: number;
+}
+
+export interface Question {
+  id: UUID;
+  topic_id: UUID;
+  type: QuestionType;
+  prompt: string;
+  options: string[] | null; // mcq only
+  answer: string; // mcq: the correct option text; short: model answer
+  rubric: RubricItem[] | null; // short only
+  source_chunk_ids: UUID[]; // empty = unverified AI content
+}
+
+export interface Attempt {
+  id: UUID;
+  user_id: UUID;
+  question_id: UUID;
+  answer: string;
+  score: number; // 0..1
+  feedback: string | null;
+}
+
+export interface Mastery {
+  user_id: UUID;
+  topic_id: UUID;
+  score: number; // 0..1
+}
+
+export type PlanKind = "initial" | "retake";
+
+export interface PlanItem {
+  date: string; // ISO date
+  topic_id: UUID;
+  topic_name: string;
+  minutes: number;
+  activity: "practice" | "mock" | "review";
+  priority: number; // exam_weight * (1 - mastery)
+}
+
+export interface Plan {
+  id: UUID;
+  user_id: UUID;
+  course_id: UUID;
+  kind: PlanKind;
+  items: PlanItem[];
+}
+
+export interface ExamResult {
+  id: UUID;
+  user_id: UUID;
+  course_id: UUID;
+  score: number; // points as reported by the student, 0..100
+  passed: boolean;
+}
+
+// ---------- API contracts (one pair per route in app/api) ----------
+
+// Questions sent to the client never include the answer or rubric.
+export type PublicQuestion = Omit<Question, "answer" | "rubric">;
+
+export interface Citation {
+  chunk_id: UUID;
+  source: string;
+  page: number | null;
+  quote: string;
+}
+
+// POST /api/diagnostic
+export interface DiagnosticRequest { courseId: UUID }
+export interface DiagnosticResponse { questions: PublicQuestion[] }
+
+// POST /api/answer
+export interface AnswerRequest { questionId: UUID; answer: string }
+export interface AnswerResponse {
+  score: number; // 0..1
+  feedback: string;
+  correctAnswer: string;
+  rubric: { criterion: string; points: number; earned: number }[] | null;
+  citations: Citation[];
+  mastery: { topic_id: UUID; before: number; after: number };
+}
+
+// POST /api/plan
+export interface PlanRequest { courseId: UUID; examDate: string }
+export interface PlanResponse { plan: Plan; mastery: (Mastery & { topic_name: string })[] }
+
+// POST /api/practice
+export interface PracticeRequest { topicId: UUID; n: number }
+export interface PracticeResponse { questions: PublicQuestion[] }
+
+// POST /api/mock
+export interface MockRequest { courseId: UUID }
+export interface MockExam {
+  course_id: UUID;
+  duration_minutes: number;
+  total_points: number;
+  questions: (PublicQuestion & { points: number; based_on_year: number | null })[];
+}
+export interface MockResponse { exam: MockExam }
+
+// POST /api/result
+export interface ResultRequest {
+  courseId: UUID;
+  score: number;
+  passed: boolean;
+  examText?: string; // optional pasted text of the real exam
+}
+export interface ResultResponse { result: ExamResult; plan: Plan }

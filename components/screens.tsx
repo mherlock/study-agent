@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { AnswerResponse, CourseResponse, CourseSummary, LessonDay, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
+import type { AnswerResponse, CourseResponse, DayProgress, CourseSummary, LessonDay, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
 import { BigHeader, Button, Rich, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
 import { GradeCard } from "@/components/QuestionCard";
 
@@ -129,7 +129,7 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
 
 // Day-by-day lessons (Qwen writes them; code picked the topics). Cached per course, exam date and
 // mastery in localStorage, so going back to the plan does not call the model again.
-function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; examDate: string; signature: string }) {
+function LessonPlanCard({ courseId, examDate, signature, done, current }: { courseId: string; examDate: string; signature: string; done: Map<string, DayProgress>; current?: string }) {
   const key = `lessons:${courseId}:${examDate}:${signature}`;
   const cached = () => {
     const hit = typeof window !== "undefined" ? localStorage.getItem(key) : null;
@@ -171,7 +171,7 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
           </button>
         </div>
       )}
-      {ai && <LessonCalendar days={ai.days} examDate={examDate} />}
+      {ai && <LessonCalendar days={ai.days} examDate={examDate} done={done} current={current} />}
     </Card>
   );
 }
@@ -181,10 +181,13 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
 const isoAdd = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 const localToday = () => { const t = new Date(); return new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())).toISOString().slice(0, 10); };
 
-function LessonCalendar({ days, examDate }: { days: LessonDay[]; examDate: string }) {
+function LessonCalendar({ days, examDate, done, current }: { days: LessonDay[]; examDate: string; done: Map<string, DayProgress>; current?: string }) {
   const today = localToday();
   const byDate = new Map(days.map((d) => [d.date, d]));
-  const [sel, setSel] = useState<string | null>(byDate.has(today) ? today : null); // highlighted day
+  const cur = current ?? today; // the next session's day: gets the ring and the default selection
+  const [picked, setPicked] = useState<string | null>(null);
+  const sel = picked ?? (byDate.has(cur) ? cur : null); // highlighted day
+  const setSel = setPicked;
   const [open, setOpen] = useState(false); // popup
   const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = Monday
   const start = isoAdd(today, -dow);
@@ -199,16 +202,17 @@ function LessonCalendar({ days, examDate }: { days: LessonDay[]; examDate: strin
       <div className="grid grid-cols-7 gap-1">
         {cells.map((c) => {
           const past = c < today, exam = c === examDate, lesson = byDate.get(c), after = c > examDate;
-          const selected = c === sel;
+          const selected = c === sel, finished = done.has(c);
           const base = "relative flex h-11 flex-col items-center justify-center rounded-lg text-sm";
-          const look = selected ? "bg-primary text-white" : exam ? "bg-[#16191D] text-white" : past || after ? "text-line2" : "text-ink";
-          const ring = c === today && !selected ? "ring-2 ring-inset ring-primary" : "";
-          const clickable = !past && !after && (lesson || exam);
+          const look = selected ? "bg-primary text-white" : exam ? "bg-[#16191D] text-white" : finished ? "bg-[#E6EAFB] text-[#1F3599]" : past || after ? "text-line2" : "text-ink";
+          const ring = c === cur && !selected ? "ring-2 ring-inset ring-primary" : "";
+          const clickable = !after && (lesson || exam) && (!past || finished);
           return (
             <button key={c} type="button" disabled={!clickable} onClick={() => { setSel(c); setOpen(true); }} aria-label={mk.plan.lessonDay(c)}
               className={`${base} ${look} ${ring} ${clickable ? "cursor-pointer" : "cursor-default"}`}>
               {Number(c.slice(8))}
-              {lesson && !past && <span className={`absolute bottom-1.5 h-1.5 w-1.5 rounded-full ${selected ? "bg-white" : lesson.mock ? "bg-weak" : "bg-primary"}`} />}
+              {finished ? <span aria-hidden className="absolute bottom-0.5 text-[10px] leading-none">✓</span>
+                : lesson && !past && <span className={`absolute bottom-1.5 h-1.5 w-1.5 rounded-full ${selected ? "bg-white" : lesson.mock ? "bg-weak" : "bg-primary"}`} />}
             </button>
           );
         })}
@@ -247,12 +251,21 @@ function LessonCalendar({ days, examDate }: { days: LessonDay[]; examDate: strin
 // ---------- 3. Plan ----------
 export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, onRestart }: {
   res: PlanResponse; data: CourseResponse; examDate: string;
-  onStartToday: (t: Topic | null) => void; onMock: () => void; onReport: () => void; onRestart: () => void;
+  onStartToday: (t: Topic | null, day?: string) => void; onMock: () => void; onReport: () => void; onRestart: () => void;
 }) {
   const hot = hotTopics(res, data.topics);
   const weight = new Map(data.topics.map((t) => [t.id, t.exam_weight]));
   const days = useMemo(() => byDate(res.plan.items), [res]);
-  const today = days[0];
+  // Finished plan days: the session moves on to the first plan day that isn't done yet.
+  const [done, setDone] = useState<Map<string, DayProgress>>(new Map());
+  useEffect(() => {
+    let live = true;
+    api.progress({ courseId: data.course.id }).then((r) => live && setDone(new Map(r.days.map((x) => [x.day, x])))).catch(() => {});
+    return () => { live = false; };
+  }, [data.course.id]);
+  const curIdx = Math.max(0, days.findIndex(([date]) => !done.has(date)));
+  const today = days[curIdx];
+  const lastDone = curIdx > 0 ? done.get(days[curIdx - 1][0]) : undefined;
   const total = today ? today[1].reduce((s, it) => s + it.minutes, 0) : 0;
   const rows = [...res.mastery].sort((a, b) => (weight.get(b.topic_id) ?? 0) - (weight.get(a.topic_id) ?? 0));
   const firstTopic = today?.[1].find((it) => it.activity !== "mock");
@@ -277,17 +290,23 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
         })}
         <div className="text-xs text-muted">{mk.plan.legend}</div>
       </Card>
+      {lastDone && (
+        <div className="mt-[18px] flex items-center gap-2.5 rounded-2xl bg-[#E6EAFB] px-4 py-3 text-sm font-medium text-[#1F3599]">
+          <span aria-hidden className="text-base">✓</span>
+          <span>{mk.plan.dayDone(lastDone.day, lastDone.answered, lastDone.questions, lastDone.gain)}</span>
+        </div>
+      )}
       {today && (
         <Card className="mt-[18px] flex flex-col gap-2.5">
           <div className="flex items-baseline justify-between">
-            <div className="text-base font-semibold">{mk.plan.today(today[0])}</div>
+            <div className="text-base font-semibold">{lastDone ? mk.plan.next(today[0]) : mk.plan.today(today[0])}</div>
             <div className="text-[13px] text-muted">{mk.plan.minutes(total)}</div>
           </div>
           {today[1].map((it, k) => {
             const t = data.topics.find((x) => x.id === it.topic_id) ?? null;
             const isMock = it.activity === "mock";
             return (
-              <button key={k} onClick={() => (isMock ? onMock() : onStartToday(t))} className="flex cursor-pointer items-center gap-3 text-left">
+              <button key={k} onClick={() => (isMock ? onMock() : onStartToday(t, today[0]))} className="flex cursor-pointer items-center gap-3 text-left">
                 <div className={`h-9 w-2 rounded ${isMock || hot.has(it.topic_id) ? "bg-weak" : "bg-primary"}`} />
                 <div className="flex flex-1 flex-col gap-px">
                   <span className="text-sm font-semibold">{isMock ? mk.plan.mock : it.topic_name}</span>
@@ -300,10 +319,10 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
           <div className="text-xs text-muted">{mk.plan.mockEvery}</div>
         </Card>
       )}
-      <LessonPlanCard courseId={data.course.id} examDate={examDate} signature={res.mastery.map((m) => `${m.topic_id}:${Math.round(m.score * 100)}`).join(",")} />
+      <LessonPlanCard courseId={data.course.id} examDate={examDate} done={done} current={today?.[0]} signature={res.mastery.map((m) => `${m.topic_id}:${Math.round(m.score * 100)}`).join(",")} />
       <Grow />
       <div className="mt-[18px] flex flex-col gap-2.5">
-        <Button onClick={() => (firstTopic ? onStartToday(data.topics.find((x) => x.id === firstTopic.topic_id) ?? null) : onMock())}>{mk.plan.start}</Button>
+        <Button onClick={() => (firstTopic ? onStartToday(data.topics.find((x) => x.id === firstTopic.topic_id) ?? null, today[0]) : onMock())}>{lastDone ? mk.plan.startNext : mk.plan.start}</Button>
         <div className="grid grid-cols-2 gap-2.5">
           <Button variant="secondary" className="text-[15px]" onClick={onMock}>{mk.plan.mock}</Button>
           <Button variant="secondary" className="text-[15px]" onClick={onReport}>{mk.plan.report}</Button>
@@ -315,8 +334,10 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
 }
 
 // ---------- 4. Practice ----------
-export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }) {
+// onFinish: called instead of onBack after the last question (a plan session counts as done).
+export function Practice({ topic, onBack, onFinish }: { topic: Topic; onBack: () => void; onFinish?: (s: { questions: number; answered: number; gain: number }) => void }) {
   const [qs, setQs] = useState<PublicQuestion[] | null>(null);
+  const [stats, setStats] = useState<{ answered: number; first: number | null; last: number | null }>({ answered: 0, first: null, last: null });
   const [i, setI] = useState(0);
   const [answer, setAnswer] = useState("");
   const [res, setRes] = useState<AnswerResponse | null>(null);
@@ -329,9 +350,16 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
     if (!q) return;
     setBusy(true);
     setErr("");
-    try { setRes(await api.answer({ questionId: q.id, answer: a })); } catch { setErr(mk.errors.generic); } finally { setBusy(false); }
+    try {
+      const r = await api.answer({ questionId: q.id, answer: a });
+      setRes(r);
+      setStats((st) => ({ answered: st.answered + 1, first: st.first ?? r.mastery.before, last: r.mastery.after }));
+    } catch { setErr(mk.errors.generic); } finally { setBusy(false); }
   }
   function next() {
+    if (qs && i === qs.length - 1 && onFinish) {
+      return onFinish({ questions: qs.length, answered: stats.answered, gain: stats.first === null || stats.last === null ? 0 : stats.last - stats.first });
+    }
     if (!qs || i === qs.length - 1) return onBack();
     setI(i + 1); setAnswer(""); setRes(null); setDetails(false);
   }

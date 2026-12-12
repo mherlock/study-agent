@@ -48,6 +48,7 @@ export const api = {
   mock: (b: T.MockRequest) => call<T.MockResponse>("/api/mock", b),
   result: (b: T.ResultRequest) => call<T.ResultResponse>("/api/result", b),
   lessonPlan: (b: T.LessonPlanRequest) => call<T.LessonPlanResponse>("/api/lesson-plan", b),
+  progress: (b: T.ProgressRequest) => call<T.ProgressResponse>("/api/progress", b),
 };
 
 export const adminApi = {

@@ -208,3 +208,8 @@ export interface ImportResponse {
   pastQuestions: number;
   stats: Record<string, number>;
 }
+
+// POST /api/progress: finished plan days (gain = mastery change on the session's topic, 0..1)
+export interface DayProgress { day: string; questions: number; answered: number; gain: number }
+export interface ProgressRequest { courseId: UUID; done?: DayProgress }
+export interface ProgressResponse { days: DayProgress[] }

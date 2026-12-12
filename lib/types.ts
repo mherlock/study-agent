@@ -54,6 +54,8 @@ export interface Question {
   answer: string; // mcq: the correct option text; short: model answer
   rubric: RubricItem[] | null; // short only
   source_chunk_ids: UUID[]; // empty = unverified AI content
+  past_question_id?: UUID | null; // set for mock-exam variants of a past exam question
+  points?: number | null; // mock-exam points
 }
 
 export interface Attempt {
@@ -101,7 +103,7 @@ export interface ExamResult {
 // ---------- API contracts (one pair per route in app/api) ----------
 
 // Questions sent to the client never include the answer or rubric.
-export type PublicQuestion = Omit<Question, "answer" | "rubric">;
+export type PublicQuestion = Omit<Question, "answer" | "rubric" | "past_question_id" | "points">;
 
 export interface Citation {
   chunk_id: UUID;
@@ -149,5 +151,9 @@ export interface ResultRequest {
   score: number;
   passed: boolean;
   examText?: string; // optional pasted text of the real exam
+  retakeDate?: string; // ISO date of the retake; default today + 14 days
 }
-export interface ResultResponse { result: ExamResult; plan: Plan }
+
+// GET /api/course: the demo course with its topics
+export interface CourseResponse { course: Course; topics: Topic[] }
+export interface ResultResponse { result: ExamResult; plan: Plan; mastery: PlanResponse["mastery"] }

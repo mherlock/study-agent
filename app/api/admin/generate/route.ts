@@ -1,0 +1,51 @@
+// POST /api/admin/generate: grow the question bank.
+// { topicId, n } writes n practice questions for a topic from its chunks (styled after past exams);
+// { pastQuestionId } writes one mock-exam variant of a past exam question.
+import { fail, readBody, HttpError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin";
+import { writeQuestions, writeVariant } from "@/lib/ai/questions";
+import { retrieve } from "@/lib/retrieval/retrieve";
+import { db, shuffle } from "@/lib/server";
+import type { PastQuestion, Topic } from "@/lib/types";
+
+export const maxDuration = 300;
+
+export async function POST(req: Request) {
+  try {
+    requireAdmin(req);
+    const body = await readBody<{ topicId?: string; n?: number; pastQuestionId?: string }>(req);
+    const sb = db();
+    if (body.pastQuestionId) {
+      const { data: past } = await sb.from("past_questions").select("*").eq("id", body.pastQuestionId).single();
+      if (!past) throw new HttpError(404, "Past question not found");
+      const p = past as PastQuestion;
+      const chunks = await retrieve(p.text, p.course_id, p.topic_id ?? undefined, 4);
+      let topicId = p.topic_id ?? chunks[0]?.topic_id;
+      if (!topicId) {
+        const { data: t } = await sb.from("topics").select("id").eq("course_id", p.course_id).limit(1).single();
+        topicId = t!.id;
+      }
+      const q = await writeVariant(p, topicId!, chunks);
+      if (!q) throw new HttpError(502, "Model returned no usable question");
+      const { error } = await sb.from("questions").insert(q);
+      if (error) throw error;
+      return Response.json({ inserted: 1 });
+    }
+    if (!body.topicId) throw new HttpError(400, "Missing topicId or pastQuestionId");
+    const { data: topic } = await sb.from("topics").select("*").eq("id", body.topicId).single();
+    if (!topic) throw new HttpError(404, "Topic not found");
+    const t = topic as Topic;
+    const { data: all } = await sb.from("chunks").select("id, topic_id, content, source, page").eq("topic_id", t.id);
+    const chunks = shuffle((all ?? []).map((c) => ({ ...c, similarity: 1 }))).slice(0, 6);
+    if (!chunks.length) throw new HttpError(400, "Topic has no chunks");
+    const { data: style } = await sb.from("past_questions").select("*").eq("course_id", t.course_id).eq("topic_id", t.id).limit(6);
+    const qs = await writeQuestions(t, chunks, Math.min(8, body.n ?? 6), (style ?? []) as PastQuestion[]);
+    if (qs.length) {
+      const { error } = await sb.from("questions").insert(qs);
+      if (error) throw error;
+    }
+    return Response.json({ inserted: qs.length });
+  } catch (e) {
+    return fail(e);
+  }
+}

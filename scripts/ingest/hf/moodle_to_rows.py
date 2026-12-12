@@ -69,8 +69,20 @@ def main(parquet, topics_path):
     for name, tid in topic_ids.items():
         T["topics"].append({"id": tid, "course_id": course_id, "name": name, "exam_weight": round(counts[name] / total, 4)})
 
-    # Knowledge text per question, then chunks per topic.
-    notes = {name: [] for name in cfg["topics"]}
+    # Source label per question: the lecture that covers it and its auditory exercise
+    # (from the "lectures" maps in the topics file); the dataset name if there is none.
+    lecture_of = {i: l for l, ids in cfg.get("lecture_of", {}).items() for i in ids}
+
+    def source_of(n):
+        lec = lecture_of.get(n)
+        if not lec:
+            return cfg["source"]
+        label = f"Предавање {lec}: {cfg['lectures'][lec]}"
+        ex = cfg.get("exercise_for_lecture", {}).get(lec)
+        return label + (f"\nВежби {ex}: {cfg['exercises'][str(ex)]}" if ex else "")
+
+    # Knowledge text per question, then chunks per (topic, source).
+    notes = {}
     for r in rows:
         q = (r["question_text"] or "").strip()
         t = r["type"]
@@ -82,10 +94,10 @@ def main(parquet, topics_path):
             note = f"{q}\nКлучни точки: {r['reference_answer_text']}"
         else:  # gapselect, cloze
             note = fill(q, r["blanks"])
-        notes[topic_of[num(r)]].append((r["id"], note))
+        notes.setdefault((topic_of[num(r)], source_of(num(r))), []).append((r["id"], note))
 
     chunk_of = {}
-    for name, items in notes.items():
+    for (name, source), items in notes.items():
         buf, ids = "", []
         def flush():
             if not buf:
@@ -93,7 +105,7 @@ def main(parquet, topics_path):
             cid = str(uuid.uuid4())
             for i in ids:
                 chunk_of[i] = cid
-            T["chunks"].append({"id": cid, "course_id": course_id, "topic_id": topic_ids[name], "content": buf.strip(), "source": cfg["source"]})
+            T["chunks"].append({"id": cid, "course_id": course_id, "topic_id": topic_ids[name], "content": buf.strip(), "source": source})
         for rid, note in items:
             if buf and len(buf) + len(note) > CHUNK_CHARS:
                 flush()

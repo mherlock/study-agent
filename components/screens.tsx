@@ -31,7 +31,7 @@ export function Start({ data, courses, onPick, onStart, progressOf, onContinue }
 }) {
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
   const [kind, setKind] = useState<Kolok>(0); // 1. колок. · 2. колок. · Испит (0)
-  const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
+  const seg = (on: boolean) => `flex-1 cursor-pointer whitespace-nowrap rounded-[9px] border-0 px-1 text-[13px] font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
   const n = data.topics.length * 2;
   const all = courses?.length ? courses : [{ id: data.course.id, name: data.course.name, topics: data.topics.length, pastQuestions: data.pastQuestions, exam_date: data.course.exam_date }];
   const rows = all.map((c) => ({ c, p: progressOf?.(c.id) ?? null }));
@@ -82,7 +82,7 @@ export function Start({ data, courses, onPick, onStart, progressOf, onContinue }
         ))}
       </div>
       {!cur && (
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:mt-0">
+      <div className="mt-6 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 lg:mt-0">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.course.examDate}
           <input type="date" min={addDays(todayIso(), 1)} value={date} onChange={(e) => setDate(e.target.value)}
             className="h-12 w-full rounded-xl border border-line2 bg-card px-3 text-[15px] font-medium text-ink" />

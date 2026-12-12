@@ -131,6 +131,9 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
   const [err, setErr] = useState(false);
   const [all, setAll] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Each day is a dropdown; the first one starts open.
+  const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
+  const toggle = (k: number) => setOpen((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   useEffect(() => {
     if (typeof window !== "undefined" && localStorage.getItem(key)) return;
     let live = true;
@@ -168,16 +171,23 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
       {ai && (
         <>
           <div className="text-xs text-primary-ink">{mk.plan.lessonsAi(ai.model ?? "Qwen")}</div>
-          {days.map((day) => (
+          {days.map((day, k) => (
             <div key={day.date} className="flex flex-col gap-1.5 border-t border-line pt-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className={`text-sm font-semibold ${day.mock ? "text-weak-ink" : ""}`}>{day.title}</span>
-                <span className="shrink-0 text-xs text-muted">{mk.plan.lessonDay(day.date)} · {mk.plan.minutes(day.minutes)}</span>
-              </div>
-              {[...day.lectures, ...day.exercises].map((l) => <div key={l} className="text-[13px] leading-[1.4] text-ink2">{l}</div>)}
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[1.45] text-ink2">
-                {day.tasks.map((t, k) => <li key={k}>{t}</li>)}
-              </ul>
+              <button type="button" onClick={() => toggle(k)} aria-expanded={open.has(k)} className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 text-left">
+                <span className="flex flex-col gap-0.5">
+                  <span className={`text-sm font-semibold ${day.mock ? "text-weak-ink" : ""}`}>{day.title}</span>
+                  <span className="text-xs text-muted">{mk.plan.lessonDay(day.date)} · {mk.plan.minutes(day.minutes)}</span>
+                </span>
+                <span aria-hidden className={`shrink-0 text-muted transition-transform ${open.has(k) ? "rotate-180" : ""}`}>▾</span>
+              </button>
+              {open.has(k) && (
+                <>
+                  {[...day.lectures, ...day.exercises].map((l) => <div key={l} className="text-[13px] leading-[1.4] text-ink2">{l}</div>)}
+                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[1.45] text-ink2">
+                    {day.tasks.map((t, j) => <li key={j}>{t}</li>)}
+                  </ul>
+                </>
+              )}
             </div>
           ))}
           {ai.days.length > 3 && (

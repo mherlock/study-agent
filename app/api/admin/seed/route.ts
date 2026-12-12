@@ -18,7 +18,7 @@ const ORDER = ["courses", "topics", "chunks", "past_questions", "questions"] as 
 export async function GET(req: Request) {
   await connection(); // never prerender
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const name = new URL(req.url).searchParams.get("name") ?? "";
     const seed = SEEDS[name];
     if (!seed) throw new HttpError(404, `Unknown seed: ${name}`);

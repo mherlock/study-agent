@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { AnswerResponse, CourseResponse, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
+import type { AnswerResponse, CourseResponse, CourseSummary, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
 import { BigHeader, Button, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
 import { GradeCard } from "@/components/QuestionCard";
 
@@ -22,7 +22,9 @@ function hotTopics(res: PlanResponse, topics: Topic[]) {
 }
 
 // ---------- 1. Course + exam date ----------
-export function Start({ data, onStart }: { data: CourseResponse; onStart: (examDate: string) => void }) {
+export function Start({ data, courses, onPick, onStart }: {
+  data: CourseResponse; courses?: CourseSummary[]; onPick?: (id: string) => void; onStart: (examDate: string) => void;
+}) {
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
   const [kind, setKind] = useState<"kol" | "isp">("isp");
   const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
@@ -36,13 +38,19 @@ export function Start({ data, onStart }: { data: CourseResponse; onStart: (examD
       </div>
       <div className="mt-6 flex flex-col gap-2.5">
         <div className="text-sm font-semibold">{mk.course.pick}</div>
-        <button className="flex min-h-16 w-full items-center justify-between gap-3 rounded-[14px] border-2 border-primary bg-card px-4 py-3 text-ink">
-          <span className="flex flex-col gap-0.5 text-left">
-            <span className="text-[15px] font-semibold">{data.course.name}</span>
-            <span className="text-[13px] text-muted">{mk.course.meta(data.topics.length, data.pastExams, data.pastQuestions)}</span>
-          </span>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-        </button>
+        {(courses?.length ? courses : [{ id: data.course.id, name: data.course.name, topics: data.topics.length, pastQuestions: data.pastQuestions, exam_date: data.course.exam_date }]).map((c) => {
+          const on = c.id === data.course.id;
+          return (
+            <button key={c.id} onClick={() => onPick?.(c.id)}
+              className={`flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-card px-4 py-3 text-ink ${on ? "border-2 border-primary" : "border border-line"}`}>
+              <span className="flex flex-col gap-0.5 text-left">
+                <span className="text-[15px] font-semibold">{c.name}</span>
+                <span className="text-[13px] text-muted">{on ? mk.course.meta(data.topics.length, data.pastExams, data.pastQuestions) : mk.course.meta(c.topics, 0, c.pastQuestions)}</span>
+              </span>
+              {on && <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+            </button>
+          );
+        })}
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.course.examDate}

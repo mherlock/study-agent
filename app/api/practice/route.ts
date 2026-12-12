@@ -1,12 +1,12 @@
 // POST /api/practice: bank questions for one topic, unseen by this device first.
 import { fail, readBody, need } from "@/lib/api";
 import { toPublic } from "@/lib/questions";
-import { db, deviceId, shuffle } from "@/lib/server";
+import { db, userId, shuffle } from "@/lib/server";
 import type { PracticeRequest, PracticeResponse, Question } from "@/lib/types";
 
 export async function POST(req: Request) {
   try {
-    const user = deviceId(req);
+    const user = await userId(req);
     const body = await readBody<PracticeRequest>(req);
     const topicId = need(body.topicId, "topicId");
     const n = Math.min(10, Math.max(1, body.n ?? 5));

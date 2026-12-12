@@ -1,6 +1,7 @@
 // Server-only helpers: device id (no accounts during the hackathon) and the course lookup.
 import { HttpError } from "@/lib/api";
 import { admin } from "@/lib/supabase";
+import { currentUser } from "@/lib/auth";
 import type { Course, Topic, UUID } from "@/lib/types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,6 +11,12 @@ export function deviceId(req: Request): UUID {
   const id = req.headers.get("x-device-id") ?? "";
   if (!UUID_RE.test(id)) throw new HttpError(401, "Missing device id");
   return id.toLowerCase();
+}
+
+// Who is asking: the signed-in account if there is one, else the browser's device id (guest demo).
+export async function userId(req: Request): Promise<UUID> {
+  const user = await currentUser(req);
+  return user ? user.id : deviceId(req);
 }
 
 export const db = () => admin();

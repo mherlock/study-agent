@@ -13,7 +13,7 @@ export const maxDuration = 120;
 export async function GET(req: Request) {
   await connection(); // never prerender
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const url = new URL(req.url);
     const courseId = need(url.searchParams.get("courseId"), "courseId");
     const n = Math.min(60, Number(url.searchParams.get("n") ?? 40));

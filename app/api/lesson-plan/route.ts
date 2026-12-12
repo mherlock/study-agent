@@ -4,14 +4,14 @@
 import { after } from "next/server";
 import { fail, readBody, need } from "@/lib/api";
 import { lessonPlan } from "@/lib/ai/lessonPlan";
-import { db, deviceId, getCourse } from "@/lib/server";
+import { db, userId, getCourse } from "@/lib/server";
 import type { LessonPlanRequest, Mastery } from "@/lib/types";
 
 export const maxDuration = 300;
 
 export async function POST(req: Request) {
   try {
-    const user = deviceId(req);
+    const user = await userId(req);
     const body = await readBody<LessonPlanRequest>(req);
     const examDate = need(body.examDate, "examDate");
     const { course, topics } = await getCourse(need(body.courseId, "courseId"));

@@ -1,11 +1,5 @@
-// Guard for /api/admin/* (content loading). Requires ADMIN_TOKEN on the server and a matching header.
-import { HttpError } from "@/lib/api";
-
-export function requireAdmin(req: Request) {
-  const token = process.env.ADMIN_TOKEN;
-  const given = req.headers.get("x-admin-token") ?? new URL(req.url).searchParams.get("token");
-  if (!token || given !== token) throw new HttpError(403, "Forbidden");
-}
+// Guard for /api/admin/*: ADMIN_TOKEN header/query or a signed-in admin (see lib/auth.ts).
+export { requireAdmin } from "@/lib/auth";
 
 export async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);

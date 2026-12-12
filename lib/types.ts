@@ -161,6 +161,21 @@ export interface ResultRequest {
   retakeDate?: string; // ISO date of the retake; default today + 14 days
 }
 
+// POST /api/lesson-plan: one lesson per day for the next two weeks (Qwen writes it; code decides
+// topics, minutes and mock days; source "code" = the model was unavailable and code wrote it).
+export interface LessonDay {
+  date: string;
+  topic_ids: UUID[];
+  title: string;
+  lectures: string[]; // "Предавање N: …"
+  exercises: string[]; // "Вежби N: …"
+  tasks: string[];
+  minutes: number;
+  mock: boolean;
+}
+export interface LessonPlanRequest { courseId: UUID; examDate: string }
+export interface LessonPlanResponse { days: LessonDay[]; source: "ai" | "code"; model?: string; cached?: boolean; reason?: string }
+
 // GET /api/course: the demo course with its topics
 export interface CourseResponse { course: Course; topics: Topic[]; pastExams: number; pastYears: number[]; pastQuestions: number }
 export interface ResultResponse { result: ExamResult; plan: Plan; mastery: PlanResponse["mastery"] }

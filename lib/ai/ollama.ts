@@ -21,6 +21,13 @@ export async function chat(messages: ChatMessage[], format?: object): Promise<st
   return data.message.content;
 }
 
+export const debug = { lastRaw: "" };
+
 export async function chatJson<T>(messages: ChatMessage[], schema: object): Promise<T> {
-  return JSON.parse(await chat(messages, schema)) as T;
+  let text = await chat(messages, schema);
+  debug.lastRaw = text;
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) text = fence[1];
+  const start = text.search(/[\[{]/);
+  return JSON.parse(start > 0 ? text.slice(start) : text) as T;
 }

@@ -1,25 +1,19 @@
-// STUB: sample plan. Owner: person 3 (priority = exam_weight * (1 - mastery)).
+// POST /api/plan: plan to the exam date from current mastery. Stored per device.
 import { fail, readBody, need } from "@/lib/api";
-import { masteryAfterDiagnostic, samplePlan, topics, DEMO_USER_ID } from "@/lib/stubs/data";
-import type { PlanRequest, PlanResponse } from "@/lib/types";
+import { makePlan } from "@/lib/logic/makePlan";
+import { deviceId, getCourse } from "@/lib/server";
+import type { PlanRequest } from "@/lib/types";
 
 export async function POST(req: Request) {
   try {
+    const user = deviceId(req);
     const body = await readBody<PlanRequest>(req);
-    need(body.courseId, "courseId");
-    need(body.examDate, "examDate");
-    const today = new Date().toISOString().slice(0, 10);
-    const res: PlanResponse = {
-      plan: samplePlan("initial", today),
-      mastery: topics.map((t) => ({
-        user_id: DEMO_USER_ID,
-        topic_id: t.id,
-        topic_name: t.name,
-        score: masteryAfterDiagnostic[t.id],
-      })),
-    };
+    const examDate = need(body.examDate, "examDate");
+    const { course, topics } = await getCourse(need(body.courseId, "courseId"));
+    const res = await makePlan(user, course.id, examDate, "initial", topics);
     return Response.json(res);
   } catch (e) {
     return fail(e);
   }
 }
+

@@ -2,7 +2,7 @@
 // { topicId, n } writes n practice questions for a topic from its chunks (styled after past exams);
 // { pastQuestionId } writes one mock-exam variant of a past exam question.
 import { fail, readBody, HttpError } from "@/lib/api";
-import { requireAdmin } from "@/lib/admin";
+import { queryBody, requireAdmin } from "@/lib/admin";
 import { writeQuestions, writeVariant } from "@/lib/ai/questions";
 import { retrieve } from "@/lib/retrieval/retrieve";
 import { db, shuffle } from "@/lib/server";
@@ -10,10 +10,20 @@ import type { PastQuestion, Topic } from "@/lib/types";
 
 export const maxDuration = 300;
 
+type Body = { topicId?: string; n?: number; pastQuestionId?: string };
+
+export async function GET(req: Request) {
+  return handle(req, () => Promise.resolve(queryBody(req) as unknown as Body));
+}
+
 export async function POST(req: Request) {
+  return handle(req, () => readBody<Body>(req));
+}
+
+async function handle(req: Request, getBody: () => Promise<Body>) {
   try {
     requireAdmin(req);
-    const body = await readBody<{ topicId?: string; n?: number; pastQuestionId?: string }>(req);
+    const body = await getBody();
     const sb = db();
     if (body.pastQuestionId) {
       const { data: past } = await sb.from("past_questions").select("*").eq("id", body.pastQuestionId).single();

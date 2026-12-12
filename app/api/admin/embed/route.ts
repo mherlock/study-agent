@@ -1,7 +1,7 @@
 // POST /api/admin/embed: embed chunks that have no embedding yet (100 per call; call until remaining = 0).
 // Chunks without a topic are assigned to the topic whose name embedding is closest.
 import { fail, readBody, need } from "@/lib/api";
-import { requireAdmin } from "@/lib/admin";
+import { queryBody, requireAdmin } from "@/lib/admin";
 import { embed } from "@/lib/ai/embed";
 import { db } from "@/lib/server";
 
@@ -13,10 +13,20 @@ const cos = (a: number[], b: number[]) => {
   return d / Math.sqrt(na * nb);
 };
 
+type Body = { courseId: string };
+
+export async function GET(req: Request) {
+  return handle(req, () => Promise.resolve(queryBody(req) as unknown as Body));
+}
+
 export async function POST(req: Request) {
+  return handle(req, () => readBody<Body>(req));
+}
+
+async function handle(req: Request, getBody: () => Promise<Body>) {
   try {
     requireAdmin(req);
-    const { courseId } = await readBody<{ courseId: string }>(req);
+    const { courseId } = await getBody();
     need(courseId, "courseId");
     const sb = db();
     const { data: rows, error } = await sb.from("chunks").select("id, content, topic_id").eq("course_id", courseId).is("embedding", null).limit(100);

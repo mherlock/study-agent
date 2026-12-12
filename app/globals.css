@@ -3,17 +3,39 @@
 /* Tokens from the approved UI design (390px phone screens). */
 :root {
   --ground: #f4f3ee;
-  --ink: #1c1c1a;
+  --ink: #16191d;
+  --muted: #5a6170;
+  --ink2: #3d4350;
+  --line: #e2e0d8;
+  --line2: #d6d3c9;
+  --track: #ecebe3;
+  --chip: #e7e5dd;
   --primary: #2743c4; /* known / primary actions */
+  --primary-soft: #e6eafb;
+  --primary-ink: #1f3599;
   --weak: #c2551a; /* priority / weak topics */
+  --weak-ink: #a3440f;
+  --weak-soft: #fbebdd;
+  --weak-deep: #5c2808;
   --card: #ffffff;
 }
 
 @theme inline {
   --color-ground: var(--ground);
   --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-ink2: var(--ink2);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-track: var(--track);
+  --color-chip: var(--chip);
   --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-ink: var(--primary-ink);
   --color-weak: var(--weak);
+  --color-weak-ink: var(--weak-ink);
+  --color-weak-soft: var(--weak-soft);
+  --color-weak-deep: var(--weak-deep);
   --color-card: var(--card);
   --font-sans: var(--font-golos);
 }

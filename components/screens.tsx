@@ -1,159 +1,309 @@
 "use client";
+// The seven screens of the approved design canvas, wired to the real API.
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { CourseResponse, MockExam, Plan, PlanResponse, PublicQuestion, AnswerResponse, Topic } from "@/lib/types";
-import { Button, Card, ErrorNote, Header, MasteryBar, Spinner } from "@/components/ui";
-import { Feedback, QuestionCard } from "@/components/QuestionCard";
+import type { AnswerResponse, CourseResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
+import { BigHeader, Button, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
+import { GradeCard } from "@/components/QuestionCard";
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-const addDays = (iso: string, d: number) => { const x = new Date(iso + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
-const daysLeft = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - Date.parse(todayIso())) / 86400000));
-const fmtDate = mk.date;
+export const todayIso = () => new Date().toISOString().slice(0, 10);
+export const addDays = (iso: string, n: number) => { const x = new Date(iso + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+export const daysLeft = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - Date.parse(todayIso())) / 86400000));
+const byDate = (items: PlanItem[]) => {
+  const m = new Map<string, PlanItem[]>();
+  for (const it of items) m.set(it.date, [...(m.get(it.date) ?? []), it]);
+  return [...m.entries()];
+};
+// Topics with the highest exam_weight * (1 - mastery) are the "hot" (orange) ones: top two.
+function hotTopics(res: PlanResponse, topics: Topic[]) {
+  const w = new Map(topics.map((t) => [t.id, t.exam_weight]));
+  return new Set([...res.mastery].sort((a, b) => (w.get(b.topic_id) ?? 0) * (1 - b.score) - (w.get(a.topic_id) ?? 0) * (1 - a.score)).slice(0, 2).map((m) => m.topic_id));
+}
 
+// ---------- 1. Course + exam date ----------
 export function Start({ data, onStart }: { data: CourseResponse; onStart: (examDate: string) => void }) {
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
+  const [kind, setKind] = useState<"kol" | "isp">("isp");
+  const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
+  const n = Math.min(10, data.topics.length * 2);
   return (
-    <div className="space-y-4">
-      <Header title={mk.appName} sub={mk.tagline} />
-      <p>{mk.course.intro}</p>
-      <Card className="space-y-3">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink/50">{mk.course.pick}</p>
-        <p className="text-lg font-semibold">{data.course.name}</p>
-        <label className="block text-sm font-medium" htmlFor="exam">{mk.course.examDate}</label>
-        <input id="exam" type="date" min={addDays(todayIso(), 1)} value={date} onChange={(e) => setDate(e.target.value)}
-          className="min-h-11 w-full rounded-xl border border-black/10 bg-ground px-3" />
-      </Card>
-      <Card>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink/50">{mk.course.topics}</p>
-        <ul className="space-y-1 text-sm">
-          {data.topics.map((t) => (
-            <li key={t.id} className="flex justify-between"><span>{t.name}</span><span className="text-ink/60">{Math.round(t.exam_weight * 100)}%</span></li>
-          ))}
-        </ul>
-      </Card>
-      <Button disabled={!date} onClick={() => onStart(date)}>{mk.course.start}</Button>
-    </div>
+    <>
+      <div className="flex flex-col gap-2">
+        <div className="text-[13px] font-semibold uppercase tracking-[0.06em] text-primary">{mk.appName}</div>
+        <h1 className="m-0 text-[30px] font-bold leading-[1.15]">{mk.course.headline}</h1>
+        <p className="m-0 text-[15px] leading-[1.45] text-muted">{mk.course.intro}</p>
+      </div>
+      <div className="mt-6 flex flex-col gap-2.5">
+        <div className="text-sm font-semibold">{mk.course.pick}</div>
+        <button className="flex min-h-16 w-full items-center justify-between gap-3 rounded-[14px] border-2 border-primary bg-card px-4 py-3 text-ink">
+          <span className="flex flex-col gap-0.5 text-left">
+            <span className="text-[15px] font-semibold">{data.course.name}</span>
+            <span className="text-[13px] text-muted">{mk.course.meta(data.topics.length, data.pastExams)}</span>
+          </span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </button>
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.course.examDate}
+          <input type="date" min={addDays(todayIso(), 1)} value={date} onChange={(e) => setDate(e.target.value)}
+            className="h-12 w-full rounded-xl border border-line2 bg-card px-3 text-[15px] font-medium text-ink" />
+        </label>
+        <div className="flex flex-col gap-1.5">
+          <div className="text-sm font-semibold">{mk.course.kind}</div>
+          <div className="flex h-12 gap-1 rounded-xl bg-chip p-1">
+            <button className={seg(kind === "kol")} onClick={() => setKind("kol")}>{mk.course.kol}</button>
+            <button className={seg(kind === "isp")} onClick={() => setKind("isp")}>{mk.course.isp}</button>
+          </div>
+        </div>
+      </div>
+      <Grow />
+      <div className="mt-6 flex flex-col gap-2.5">
+        <Button disabled={!date} onClick={() => onStart(date)}>{mk.course.start}</Button>
+        <div className="text-center text-[13px] text-muted">{mk.course.note(n)}</div>
+      </div>
+    </>
   );
 }
 
-export function Diagnostic({ courseId, onDone }: { courseId: string; onDone: () => void }) {
+// ---------- 2. Diagnostic ----------
+export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: string; topics: Topic[]; onBack: () => void; onDone: () => void }) {
   const [qs, setQs] = useState<PublicQuestion[] | null>(null);
   const [i, setI] = useState(0);
+  const [picked, setPicked] = useState<string>("");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => { api.diagnostic({ courseId }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [courseId]);
   if (err) return <ErrorNote text={err} />;
   if (!qs) return <Spinner label={mk.loading} />;
-  if (!qs.length) return <Button onClick={onDone}>{mk.diagnostic.finish}</Button>;
-  const last = i === qs.length - 1;
+  if (!qs.length) return <Button onClick={onDone}>{mk.diagnostic.next}</Button>;
+  const q = qs[i];
+  const topic = topics.find((t) => t.id === q.topic_id)?.name ?? "";
+  async function answer(a: string) {
+    setBusy(true);
+    try {
+      await api.answer({ questionId: q.id, answer: a });
+    } catch { /* a failed save must not block the diagnostic */ }
+    setBusy(false);
+    setPicked("");
+    if (i === qs!.length - 1) onDone(); else setI(i + 1);
+  }
   return (
-    <div>
-      <Header title={mk.diagnostic.title} sub={mk.diagnostic.of(i + 1, qs.length)} />
-      <div className="mb-4 h-1.5 rounded-full bg-black/10"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${((i + 1) / qs.length) * 100}%` }} /></div>
-      <QuestionCard key={qs[i].id} q={qs[i]} compact nextLabel={last ? mk.diagnostic.finish : mk.diagnostic.next} onDone={() => (last ? onDone() : setI(i + 1))} />
-    </div>
+    <>
+      <TopBar title={mk.diagnostic.title} right={`${i + 1}/${qs.length}`} onBack={onBack} />
+      <div className="mt-5 grid gap-1" style={{ gridTemplateColumns: `repeat(${qs.length}, minmax(0, 1fr))` }} aria-hidden="true">
+        {qs.map((_, k) => <div key={k} className={`h-1.5 rounded-[3px] ${k < i ? "bg-primary" : k === i ? "bg-[#8FA0E6]" : "bg-[#DDDACF]"}`} />)}
+      </div>
+      <div className="mt-5 flex flex-col gap-3">
+        <div className="flex gap-2"><Chip tone="blue">{topic}</Chip><Chip>{q.type === "mcq" ? mk.diagnostic.mcq : mk.diagnostic.short}</Chip></div>
+        <h1 className="m-0 text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
+      </div>
+      <div className="mt-5 flex flex-col gap-2.5">
+        {q.type === "mcq" ? q.options!.map((o, k) => (
+          <Option key={o} letter={LETTERS[k]} text={o} selected={picked === o} onClick={() => setPicked(o)} disabled={busy} />
+        )) : (
+          <textarea aria-label={mk.practice.yourAnswer} rows={5} value={picked} onChange={(e) => setPicked(e.target.value)} placeholder={mk.practice.placeholder}
+            className="w-full resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] leading-normal" />
+        )}
+      </div>
+      <Grow />
+      <p className="mb-3 mt-6 text-center text-[13px] leading-[1.45] text-muted">{mk.diagnostic.dontKnowNote}</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <Button variant="secondary" disabled={busy} onClick={() => answer(mk.diagnostic.dontKnow)}>{mk.diagnostic.dontKnow}</Button>
+        <Button disabled={busy || !picked.trim()} onClick={() => answer(picked)}>{busy ? "…" : mk.diagnostic.next}</Button>
+      </div>
+    </>
   );
 }
 
-export function PlanView({ res, topics, examDate, title, intro, onPractice, onMock, onReport, onRefresh, onRestart }: {
-  res: PlanResponse; topics: Topic[]; examDate: string; title: string; intro?: string;
-  onPractice: (t: Topic) => void; onMock: () => void; onReport?: () => void; onRefresh?: () => void; onRestart?: () => void;
+// ---------- 3. Plan ----------
+export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, onRestart }: {
+  res: PlanResponse; data: CourseResponse; examDate: string;
+  onStartToday: (t: Topic | null) => void; onMock: () => void; onReport: () => void; onRestart: () => void;
 }) {
-  const plan = res.plan;
-  const byDate = useMemo(() => {
-    const m = new Map<string, Plan["items"]>();
-    for (const it of plan.items) m.set(it.date, [...(m.get(it.date) ?? []), it]);
-    return [...m.entries()];
-  }, [plan]);
-  const today = byDate[0];
-  const weight = new Map(topics.map((t) => [t.id, t.exam_weight]));
-  const sorted = [...res.mastery].sort((a, b) => (weight.get(b.topic_id) ?? 0) * (1 - b.score) - (weight.get(a.topic_id) ?? 0) * (1 - a.score));
-  const go = (topicId: string, activity: string) => {
-    if (activity === "mock") return onMock();
-    const t = topics.find((x) => x.id === topicId);
-    if (t) onPractice(t);
-  };
+  const hot = hotTopics(res, data.topics);
+  const weight = new Map(data.topics.map((t) => [t.id, t.exam_weight]));
+  const days = useMemo(() => byDate(res.plan.items), [res]);
+  const today = days[0];
+  const total = today ? today[1].reduce((s, it) => s + it.minutes, 0) : 0;
+  const rows = [...res.mastery].sort((a, b) => (weight.get(b.topic_id) ?? 0) - (weight.get(a.topic_id) ?? 0));
+  const firstTopic = today?.[1].find((it) => it.activity !== "mock");
   return (
-    <div className="space-y-4">
-      <Header title={title} sub={mk.plan.daysLeft(daysLeft(examDate))} />
-      {intro && <p className="text-sm">{intro}</p>}
-      <Card className="space-y-3">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink/50">{mk.plan.mastery}</p>
-        {sorted.map((m) => <MasteryBar key={m.topic_id} name={m.topic_name} score={m.score} weight={weight.get(m.topic_id)} />)}
-        <p className="text-xs text-ink/50">{mk.plan.why}</p>
+    <>
+      <BigHeader eyebrow={data.course.name} title={mk.plan.title} num={daysLeft(examDate)} numLabel={mk.plan.daysTo(daysLeft(examDate), examDate)} />
+      <Card className="mt-[18px] flex flex-col gap-2.5">
+        <div className="flex justify-between text-xs font-semibold text-muted"><span>{mk.plan.header}</span><span>{mk.plan.mastery}</span></div>
+        {rows.map((m) => {
+          const isHot = hot.has(m.topic_id);
+          return (
+            <div key={m.topic_id} className="flex flex-col gap-[5px]">
+              <div className="flex justify-between gap-2 text-sm">
+                <span className="font-medium">{m.topic_name} <span className="font-normal text-muted">· {Math.round((weight.get(m.topic_id) ?? 0) * 100)}%</span></span>
+                <span className={`font-semibold tabular-nums ${isHot ? "text-weak-ink" : "text-ink"}`}>{mk.mastery(m.score)}</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-[3px] bg-track">
+                <div className={`h-full rounded-[3px] ${isHot ? "bg-weak" : "bg-primary"}`} style={{ width: `${Math.max(2, Math.round(m.score * 100))}%` }} />
+              </div>
+            </div>
+          );
+        })}
+        <div className="text-xs text-muted">{mk.plan.legend}</div>
       </Card>
       {today && (
-        <Card className="space-y-2 border-2 border-weak/30">
-          <p className="text-xs font-medium uppercase tracking-wide text-weak">{mk.plan.today}</p>
-          {today[1].map((it, k) => (
-            <button key={k} onClick={() => go(it.topic_id, it.activity)} className="flex min-h-11 w-full items-center justify-between rounded-xl bg-ground px-3 py-2 text-left">
-              <span><span className="font-medium">{it.activity === "mock" ? mk.plan.activity.mock : it.topic_name}</span><span className="block text-xs text-ink/60">{it.activity === "mock" ? "" : `${mk.plan.activity[it.activity]} · `}{mk.plan.minutes(it.minutes)}</span></span>
-              <span className="text-primary">→</span>
-            </button>
-          ))}
+        <Card className="mt-[18px] flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between">
+            <div className="text-base font-semibold">{mk.plan.today(today[0])}</div>
+            <div className="text-[13px] text-muted">{mk.plan.minutes(total)}</div>
+          </div>
+          {today[1].map((it, k) => {
+            const t = data.topics.find((x) => x.id === it.topic_id) ?? null;
+            const isMock = it.activity === "mock";
+            return (
+              <button key={k} onClick={() => (isMock ? onMock() : onStartToday(t))} className="flex cursor-pointer items-center gap-3 text-left">
+                <div className={`h-9 w-2 rounded ${isMock || hot.has(it.topic_id) ? "bg-weak" : "bg-primary"}`} />
+                <div className="flex flex-1 flex-col gap-px">
+                  <span className="text-sm font-semibold">{isMock ? mk.plan.mock : it.topic_name}</span>
+                  <span className="text-[13px] text-muted">{isMock ? mk.mock.style(data.pastYears) : `${mk.plan.activity[it.activity]} · ${mk.plan.questions(Math.max(3, Math.round(it.minutes / 5)))}`}</span>
+                </div>
+                <div className="text-[13px] text-muted">{mk.plan.minutes(it.minutes)}</div>
+              </button>
+            );
+          })}
+          <div className="flex gap-1.5 pt-1">
+            {days.slice(0, 7).map(([date, items], k) => {
+              const mock = items.some((x) => x.activity === "mock");
+              const style = k === 0 ? "bg-primary text-white" : mock ? "bg-weak-soft text-[#7A330A]" : "bg-ground text-ink2";
+              return (
+                <div key={date} className={`flex flex-1 flex-col items-center gap-px rounded-[10px] py-1.5 ${style}`}>
+                  <span className="text-[11px]">{mk.dow(date)}</span>
+                  <span className="text-sm font-semibold">{Number(date.slice(8))}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="text-xs text-muted">{mk.plan.mockEvery}</div>
         </Card>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="weak" onClick={onMock}>{mk.plan.mock}</Button>
-        {onReport ? <Button variant="ghost" onClick={onReport}>{mk.plan.report}</Button> : onRefresh && <Button variant="ghost" onClick={onRefresh}>{mk.plan.refresh}</Button>}
+      <Grow />
+      <div className="mt-[18px] flex flex-col gap-2.5">
+        <Button onClick={() => (firstTopic ? onStartToday(data.topics.find((x) => x.id === firstTopic.topic_id) ?? null) : onMock())}>{mk.plan.start}</Button>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" className="text-[15px]" onClick={onMock}>{mk.plan.mock}</Button>
+          <Button variant="secondary" className="text-[15px]" onClick={onReport}>{mk.plan.report}</Button>
+        </div>
+        <button onClick={onRestart} className="cursor-pointer py-1 text-[13px] text-muted underline">{mk.course.restart}</button>
       </div>
-      <Card>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink/50">{mk.plan.schedule}</p>
-        <ol className="space-y-3">
-          {byDate.slice(1).map(([date, items]) => (
-            <li key={date} className="text-sm">
-              <p className="font-medium first-letter:uppercase">{fmtDate(date)}</p>
-              {items.map((it, k) => (
-                <button key={k} onClick={() => go(it.topic_id, it.activity)} className="flex w-full justify-between py-0.5 text-left text-ink/80">
-                  <span className={it.activity === "mock" ? "text-weak" : ""}>{it.activity === "mock" ? mk.plan.activity.mock : `${it.topic_name} · ${mk.plan.activity[it.activity]}`}</span>
-                  <span className="text-ink/50">{mk.plan.minutes(it.minutes)}</span>
-                </button>
-              ))}
-            </li>
-          ))}
-        </ol>
-      </Card>
-      {onRefresh && onReport && <Button variant="ghost" onClick={onRefresh}>{mk.plan.refresh}</Button>}
-      {onRestart && <button onClick={onRestart} className="w-full py-2 text-sm text-ink/50 underline">{mk.course.restart}</button>}
-    </div>
+    </>
   );
 }
 
+// ---------- 4. Practice ----------
 export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }) {
   const [qs, setQs] = useState<PublicQuestion[] | null>(null);
   const [i, setI] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [res, setRes] = useState<AnswerResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [disputed, setDisputed] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { api.practice({ topicId: topic.id, n: 5 }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [topic.id]);
+  useEffect(() => { api.practice({ topicId: topic.id, n: 8 }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [topic.id]);
+  const q = qs?.[i];
+  async function submit(a: string) {
+    if (!q) return;
+    setBusy(true);
+    setErr("");
+    try { setRes(await api.answer({ questionId: q.id, answer: a })); } catch { setErr(mk.errors.generic); } finally { setBusy(false); }
+  }
+  function next() {
+    if (!qs || i === qs.length - 1) return onBack();
+    setI(i + 1); setAnswer(""); setRes(null); setDisputed(false);
+  }
   return (
-    <div>
-      <Header title={topic.name} sub={qs?.length ? `${mk.practice.title} · ${i + 1}/${qs.length}` : mk.practice.title} onBack={onBack} />
-      {err && <ErrorNote text={err} />}
+    <>
+      <TopBar title={topic.name} right={qs?.length ? `${i + 1}/${qs.length}` : ""} onBack={onBack} backLabel={mk.backToPlan} />
+      {err && <div className="mt-4"><ErrorNote text={err} /></div>}
       {!qs && !err && <Spinner label={mk.loading} />}
       {qs && !qs.length && <p>{mk.practice.empty}</p>}
-      {qs && qs[i] && (
-        <QuestionCard key={qs[i].id} q={qs[i]} nextLabel={i === qs.length - 1 ? mk.practice.done : mk.practice.next}
-          onDone={() => (i === qs.length - 1 ? onBack() : setI(i + 1))} />
+      {q && (
+        <div className="mt-4 flex flex-col gap-4">
+          <h1 className="m-0 text-lg font-semibold leading-[1.35]">{q.prompt}</h1>
+          {q.type === "mcq" ? (
+            <div className="flex flex-col gap-2.5">
+              {q.options!.map((o, k) => (
+                <Option key={o} letter={LETTERS[k]} text={o} selected={answer === o} disabled={!!res || busy}
+                  state={res ? (o === res.correctAnswer ? "right" : o === answer ? "wrong" : undefined) : undefined}
+                  onClick={() => { setAnswer(o); submit(o); }} />
+              ))}
+            </div>
+          ) : res ? (
+            <div className="rounded-[14px] border border-line bg-card px-3.5 py-3 text-sm leading-[1.45] text-ink2">
+              <div className="pb-1 text-xs font-semibold text-muted">{mk.practice.yourAnswer}</div>
+              {answer}
+            </div>
+          ) : (
+            <>
+              <textarea aria-label={mk.practice.yourAnswer} rows={6} value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={busy}
+                placeholder={mk.practice.placeholder} className="w-full resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] leading-normal" />
+              <Button disabled={busy || answer.trim().length < 2} onClick={() => submit(answer)}>{busy ? mk.grading : mk.practice.submit}</Button>
+            </>
+          )}
+          {busy && q.type === "mcq" && <Spinner label={mk.grading} />}
+          {res && <GradeCard res={res} short={q.type === "short"} />}
+          {res && (
+            <div className="flex items-center justify-between text-[13px] text-muted">
+              <span>{mk.practice.masteryOf(topic.name)}</span>
+              <span className="font-semibold tabular-nums text-ink">{mk.mastery(res.mastery.before)} → {mk.mastery(res.mastery.after)}</span>
+            </div>
+          )}
+        </div>
       )}
+      <Grow />
+      {res && (
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" className="text-[15px]" disabled={disputed} onClick={() => setDisputed(true)}>{disputed ? mk.practice.disputed : mk.practice.dispute}</Button>
+          <Button className="text-[15px]" onClick={next}>{qs && i === qs.length - 1 ? mk.practice.done : mk.practice.next}</Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------- 5. Mock exam ----------
+function Timer({ minutes, running }: { minutes: number; running: boolean }) {
+  const [left, setLeft] = useState(minutes * 60);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+  return (
+    <div className="flex items-center gap-1.5 rounded-full bg-ink px-3 py-2 text-[15px] font-semibold tabular-nums text-white">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg>
+      {h}:{String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
     </div>
   );
 }
 
-export function Mock({ courseId, onBack }: { courseId: string; onBack: () => void }) {
+export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse; onBack: () => void; onReport: () => void; onScore: (s: number) => void }) {
   const [exam, setExam] = useState<MockExam | null>(null);
+  const [cur, setCur] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, AnswerResponse> | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { api.mock({ courseId }).then((r) => setExam(r.exam)).catch(() => setErr(mk.errors.generic)); }, [courseId]);
+  useEffect(() => { api.mock({ courseId: data.course.id }).then((r) => setExam(r.exam)).catch(() => setErr(mk.errors.generic)); }, [data.course.id]);
 
   async function submit() {
     if (!exam) return;
     setBusy(true);
     setErr("");
     try {
-      const rs = await Promise.all(exam.questions.map((q) => api.answer({ questionId: q.id, answer: answers[q.id]?.trim() || "—" })));
-      setResults(Object.fromEntries(exam.questions.map((q, k) => [q.id, rs[k]])));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const rs = await Promise.all(exam.questions.map((q) => api.answer({ questionId: q.id, answer: answers[q.id]?.trim() || mk.diagnostic.dontKnow })));
+      const map = Object.fromEntries(exam.questions.map((q, k) => [q.id, rs[k]]));
+      setResults(map);
+      onScore(Math.round(exam.questions.reduce((s, q) => s + q.points * map[q.id].score, 0)));
+      setCur(0);
     } catch {
       setErr(mk.errors.generic);
     } finally {
@@ -161,40 +311,90 @@ export function Mock({ courseId, onBack }: { courseId: string; onBack: () => voi
     }
   }
 
-  const total = exam && results ? Math.round(exam.questions.reduce((s, q) => s + q.points * (results[q.id]?.score ?? 0), 0)) : null;
+  const years = exam ? [...new Set(exam.questions.map((q) => q.based_on_year).filter((y): y is number => !!y))].sort() : [];
+  const q = exam?.questions[cur];
+  const total = exam && results ? Math.round(exam.questions.reduce((s, x) => s + x.points * (results[x.id]?.score ?? 0), 0)) : null;
+  const topicName = (id: string) => data.topics.find((t) => t.id === id)?.name ?? "";
   return (
-    <div className="space-y-4">
-      <Header title={mk.mock.title} sub={exam ? `${mk.mock.minutes(exam.duration_minutes)} · ${mk.mock.points(exam.total_points)}` : undefined} onBack={onBack} />
-      {err && <ErrorNote text={err} />}
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <button onClick={onBack} aria-label={mk.backToPlan} className="-ml-2.5 flex h-11 w-9 cursor-pointer items-center justify-center text-ink">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <div className="flex flex-col gap-0.5">
+            <h1 className="m-0 text-[22px] font-bold">{mk.mock.title}</h1>
+            <div className="text-[13px] text-muted">{mk.mock.style(years)}</div>
+          </div>
+        </div>
+        {exam && !results && <Timer minutes={exam.duration_minutes} running={!busy} />}
+      </div>
+      {err && <div className="mt-4"><ErrorNote text={err} /></div>}
       {!exam && !err && <Spinner label={mk.loading} />}
       {exam && !exam.questions.length && <p>{mk.mock.empty}</p>}
-      {total !== null && <Card><p className={`text-2xl font-semibold ${total >= 50 ? "text-primary" : "text-weak"}`}>{mk.mock.total(total)}</p></Card>}
-      {exam && !results && exam.questions.length > 0 && <p className="text-sm">{mk.mock.intro}</p>}
-      {exam?.questions.map((q, k) => (
-        <div key={q.id} className="space-y-2">
-          <Card>
-            <p className="text-xs text-ink/50">{k + 1}. · {mk.mock.points(q.points)}{q.based_on_year ? ` · ${mk.mock.basedOn(q.based_on_year)}` : ""}</p>
-            <p className="mt-1 leading-snug">{q.prompt}</p>
-          </Card>
-          <textarea aria-label={`${mk.practice.yourAnswer} ${k + 1}`} rows={4} disabled={!!results || busy} value={answers[q.id] ?? ""}
-            onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} placeholder={mk.practice.placeholder}
-            className="w-full rounded-xl border border-black/10 bg-card p-3" />
-          {results?.[q.id] && <p className="text-sm font-semibold">{mk.mock.earned(Math.round(q.points * results[q.id].score * 10) / 10, q.points)}</p>}
-          {results?.[q.id] && <Feedback res={results[q.id]} short />}
+      {total !== null && (
+        <Card className="mt-4 flex items-center justify-between">
+          <span className="text-[15px] font-semibold">{mk.mock.total}</span>
+          <span className={`text-[26px] font-bold ${total >= 50 ? "text-primary" : "text-weak-ink"}`}>{total}<span className="text-sm font-medium text-muted"> {mk.mock.of100}</span></span>
+        </Card>
+      )}
+      {exam && exam.questions.length > 0 && (
+        <div className="mt-4 flex gap-2">
+          {exam.questions.map((x, k) => {
+            const done = results ? (results[x.id]?.score ?? 0) >= 0.5 : !!answers[x.id]?.trim();
+            const style = k === cur ? "bg-primary text-white border-0" : results ? (done ? "bg-primary-soft text-primary-ink border-0" : "bg-weak-soft text-weak-deep border-0") : done ? "bg-primary-soft text-primary-ink border-0" : "bg-card text-ink2 border border-line";
+            return <button key={x.id} onClick={() => setCur(k)} aria-label={mk.mock.task(k + 1)} className={`h-11 flex-1 cursor-pointer rounded-xl text-[15px] font-semibold ${style}`}>{k + 1}</button>;
+          })}
         </div>
-      ))}
+      )}
+      {q && (
+        <div className="mt-4 flex grow flex-col gap-4">
+          <Card className="flex flex-col gap-3 p-4">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="font-semibold">{mk.mock.task(cur + 1)} · {topicName(q.topic_id)}</span>
+              <span className="text-muted">{mk.mock.points(q.points)}</span>
+            </div>
+            <div className="text-base leading-[1.45]">{q.prompt}</div>
+            {q.based_on_year && <div className="self-start rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs text-primary-ink">{mk.mock.similar(q.based_on_year)}</div>}
+          </Card>
+          {results ? (
+            <>
+              {answers[q.id] && (
+                <div className="rounded-[14px] border border-line bg-card px-3.5 py-3 text-sm leading-[1.45] text-ink2 whitespace-pre-wrap">
+                  <div className="pb-1 text-xs font-semibold text-muted">{mk.mock.solution}</div>{answers[q.id]}
+                </div>
+              )}
+              <GradeCard res={results[q.id]} short points={q.points} />
+            </>
+          ) : (
+            <label className="flex grow flex-col gap-1.5 text-sm font-semibold">{mk.mock.solution}
+              <textarea value={answers[q.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} disabled={busy}
+                className="min-h-40 grow resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] font-normal leading-normal text-ink" />
+            </label>
+          )}
+        </div>
+      )}
       {busy && <Spinner label={mk.grading} />}
-      {exam && exam.questions.length > 0 && !results && <Button variant="weak" disabled={busy} onClick={submit}>{mk.mock.submit}</Button>}
-      {results && <Button onClick={onBack}>{mk.practice.done}</Button>}
-    </div>
+      {exam && exam.questions.length > 0 && (
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" className="text-[15px]" onClick={() => setCur((cur + 1) % exam.questions.length)}>{mk.mock.nextTask}</Button>
+          {results
+            ? <Button className="text-[15px]" onClick={onReport}>{mk.plan.report}</Button>
+            : <Button className="text-[15px]" disabled={busy} onClick={submit}>{mk.mock.submit}</Button>}
+        </div>
+      )}
+    </>
   );
 }
 
-export function Report({ courseId, onBack, onRetake }: { courseId: string; onBack: () => void; onRetake: (res: PlanResponse, retakeDate: string) => void }) {
+// ---------- 6. Report the real result ----------
+export function Report({ data, examDate, onBack, onRetake }: { data: CourseResponse; examDate: string; onBack: () => void; onRetake: (res: PlanResponse, retakeDate: string, score: number) => void }) {
+  const [passed, setPassed] = useState(false);
   const [score, setScore] = useState("");
-  const [passed, setPassed] = useState<boolean | null>(null);
   const [retakeDate, setRetakeDate] = useState(addDays(todayIso(), 14));
+  const [paste, setPaste] = useState(false);
   const [text, setText] = useState("");
+  const [share, setShare] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
@@ -202,43 +402,140 @@ export function Report({ courseId, onBack, onRetake }: { courseId: string; onBac
     setBusy(true);
     setErr("");
     try {
-      const r = await api.result({ courseId, score: Number(score), passed: passed!, examText: text || undefined, retakeDate: passed ? undefined : retakeDate });
+      const r = await api.result({ courseId: data.course.id, score: Number(score), passed, examText: text || undefined, retakeDate: passed ? undefined : retakeDate });
       if (passed) setDone(true);
-      else onRetake({ plan: r.plan, mastery: r.mastery }, retakeDate);
+      else onRetake({ plan: r.plan, mastery: r.mastery }, retakeDate, Number(score));
     } catch {
       setErr(mk.errors.generic);
     } finally {
       setBusy(false);
     }
   }
-  const valid = score !== "" && Number(score) >= 0 && Number(score) <= 100 && passed !== null;
+  const valid = score !== "" && Number(score) >= 0 && Number(score) <= 100;
+  const toggle = (on: boolean) => `h-14 cursor-pointer rounded-[14px] text-base font-semibold ${on ? "bg-ink text-white border-0" : "bg-card text-ink border border-line2"}`;
+  const tile = "flex min-h-[84px] cursor-pointer flex-col items-start gap-2 rounded-[14px] border-[1.5px] border-dashed border-[#B9B5A8] bg-card p-3.5 text-left text-ink";
   return (
-    <div className="space-y-4">
-      <Header title={mk.result.title} sub={mk.result.intro} onBack={onBack} />
-      {done ? <Card><p className="text-primary">{mk.result.congrats}</p></Card> : (
-        <>
-          <Card className="space-y-3">
-            <label className="block text-sm font-medium" htmlFor="score">{mk.result.score}</label>
-            <input id="score" inputMode="numeric" type="number" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-black/10 bg-ground px-3" />
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant={passed === true ? "primary" : "ghost"} onClick={() => setPassed(true)}>{mk.result.passed}</Button>
-              <Button variant={passed === false ? "weak" : "ghost"} onClick={() => setPassed(false)}>{mk.result.failed}</Button>
-            </div>
-            {passed === false && (
-              <>
-                <label className="block text-sm font-medium" htmlFor="retake">{mk.result.retakeDate}</label>
-                <input id="retake" type="date" min={addDays(todayIso(), 1)} value={retakeDate} onChange={(e) => setRetakeDate(e.target.value)}
-                  className="min-h-11 w-full rounded-xl border border-black/10 bg-ground px-3" />
-              </>
+    <>
+      <div className="flex flex-col gap-1.5">
+        <button onClick={onBack} aria-label={mk.backToPlan} className="-ml-2.5 -mt-2 flex h-11 w-11 cursor-pointer items-center justify-center text-ink">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <div className="text-[13px] text-muted">{data.course.name} · {mk.date(examDate).split(", ")[1]}</div>
+        <h1 className="m-0 text-[26px] font-bold leading-[1.2]">{mk.result.title}</h1>
+        <p className="m-0 text-sm leading-[1.45] text-muted">{mk.result.intro}</p>
+      </div>
+      {done ? <Card className="mt-5"><p className="m-0 text-primary">{mk.result.congrats}</p></Card> : (
+        <div className="mt-5 flex flex-col gap-5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button className={toggle(passed)} onClick={() => setPassed(true)}>{mk.result.passed}</button>
+            <button className={toggle(!passed)} onClick={() => setPassed(false)}>{mk.result.failed}</button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.result.points}
+              <span className="flex items-center gap-2.5">
+                <input inputMode="numeric" value={score} onChange={(e) => setScore(e.target.value.replace(/[^\d]/g, "").slice(0, 3))} placeholder="42"
+                  className="h-14 w-[96px] rounded-xl border border-line2 bg-card px-3.5 text-2xl font-bold text-ink" />
+                <span className="text-base font-medium text-muted">{mk.result.of100}</span>
+              </span>
+            </label>
+            {!passed && (
+              <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.result.retakeDate}
+                <input type="date" min={addDays(todayIso(), 1)} value={retakeDate} onChange={(e) => setRetakeDate(e.target.value)}
+                  className="h-14 w-full rounded-xl border border-line2 bg-card px-3 text-[15px] font-medium text-ink" />
+              </label>
             )}
-            <label className="block text-sm font-medium" htmlFor="exam-text">{mk.result.pasteExam}</label>
-            <textarea id="exam-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-xl border border-black/10 bg-ground p-3" />
-          </Card>
+          </div>
+          <div className="flex flex-col gap-2">
+            <div className="text-sm font-semibold">{mk.result.upload} <span className="font-normal text-muted">{mk.result.optional}</span></div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button className={`${tile} opacity-60`} disabled aria-disabled="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                <span className="text-[15px] font-semibold">{mk.result.photo}</span>
+                <span className="text-xs text-muted">{mk.result.photoSoon}</span>
+              </button>
+              <button className={`${tile} ${paste ? "border-primary" : ""}`} onClick={() => setPaste(!paste)}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>
+                <span className="text-[15px] font-semibold">{mk.result.paste}</span>
+              </button>
+            </div>
+            {paste && <textarea aria-label={mk.result.paste} rows={4} value={text} onChange={(e) => setText(e.target.value)} className="w-full resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px]" />}
+            <div className="text-[13px] leading-[1.4] text-muted">{mk.result.pasteHint}</div>
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 text-sm leading-[1.4]">
+            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="m-0 h-[22px] w-[22px] shrink-0 accent-primary" />
+            <span>{mk.result.share}</span>
+          </label>
           {err && <ErrorNote text={err} />}
-          <Button disabled={!valid || busy} onClick={submit}>{busy ? mk.loading : mk.result.submit}</Button>
-        </>
+        </div>
       )}
-    </div>
+      <Grow />
+      {!done && (
+        <div className="mt-5 flex flex-col gap-2.5">
+          <Button disabled={!valid || busy} onClick={submit}>{busy ? mk.diagnostic.making : passed ? mk.result.submitPassed : mk.result.submitFailed}</Button>
+          <div className="flex items-center justify-center gap-1.5 text-[13px] text-muted">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            {mk.result.private}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------- 7. Retake plan ----------
+export function Retake({ res, data, retakeDate, score, predicted, onStart, onRestart }: {
+  res: PlanResponse; data: CourseResponse; retakeDate: string; score: number; predicted: number | null;
+  onStart: (t: Topic | null) => void; onRestart: () => void;
+}) {
+  const weight = new Map(data.topics.map((t) => [t.id, t.exam_weight]));
+  const ranked = [...res.mastery].sort((a, b) => (weight.get(b.topic_id) ?? 0) * (1 - b.score) - (weight.get(a.topic_id) ?? 0) * (1 - a.score));
+  const weak = ranked.slice(0, 2);
+  const mins = new Map<string, number>();
+  for (const it of res.plan.items) if (it.activity !== "mock") mins.set(it.topic_id, (mins.get(it.topic_id) ?? 0) + it.minutes);
+  const all = [...mins.values()].reduce((s, v) => s + v, 0) || 1;
+  const share = (id: string) => Math.round(((mins.get(id) ?? 0) / all) * 100);
+  const s1 = share(weak[0]?.topic_id ?? ""), s2 = weak[1] ? share(weak[1].topic_id) : 0;
+  const days = byDate(res.plan.items).slice(0, 5).map(([date, items]) => ({
+    day: mk.shortDay(date),
+    what: items.some((x) => x.activity === "mock") ? mk.plan.mock : items.map((x) => x.topic_name).join(", "),
+    min: mk.plan.minutes(items.reduce((s, x) => s + x.minutes, 0)),
+  }));
+  const pct = (id: string) => Math.round((weight.get(id) ?? 0) * 100);
+  return (
+    <>
+      <BigHeader eyebrow={data.course.name} title={mk.retake.title} num={daysLeft(retakeDate)} numLabel={mk.plan.daysTo(daysLeft(retakeDate), retakeDate)} />
+      <p className="m-0 mt-4 text-[15px] leading-[1.45]">{mk.retake.close(score, weak.length)}</p>
+      <Card className="mt-4 grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-0.5"><span className="text-xs text-muted">{mk.retake.predicted}</span><span className="text-2xl font-bold">{predicted ?? "—"}</span></div>
+        <div className="flex flex-col gap-0.5"><span className="text-xs text-muted">{mk.retake.actual}</span><span className="text-2xl font-bold text-weak-ink">{score}</span></div>
+      </Card>
+      {weak.length > 0 && (
+        <Card className="mt-4 flex flex-col gap-2.5">
+          <div className="text-[15px] font-semibold">{mk.retake.whereTime}</div>
+          <div className="flex h-7 overflow-hidden rounded-lg text-xs font-semibold">
+            <div className="flex items-center truncate bg-weak pl-2 text-white" style={{ width: `${s1}%` }}>{weak[0].topic_name}</div>
+            {weak[1] && <div className="flex items-center truncate bg-[#E59A63] pl-2 text-[#3B1704]" style={{ width: `${s2}%` }}>{weak[1].topic_name}</div>}
+            <div className="flex grow items-center truncate bg-[#DDDACF] pl-2 text-ink2">{mk.retake.rest}</div>
+          </div>
+          <div className="text-[13px] leading-[1.4] text-muted">
+            {mk.retake.weakest(`${weak[0].topic_name} (${pct(weak[0].topic_id)}% од испитот)`, weak[1] ? `${weak[1].topic_name} (${pct(weak[1].topic_id)}%)` : undefined)}
+          </div>
+        </Card>
+      )}
+      <Card className="mt-4 flex flex-col px-4 py-1.5">
+        {days.map((d, k) => (
+          <div key={k} className={`flex min-h-[46px] items-center gap-2.5 ${k < days.length - 1 ? "border-b border-track" : ""}`}>
+            <span className="w-16 shrink-0 text-[13px] font-semibold text-muted">{d.day}</span>
+            <span className="flex-1 text-sm">{d.what}</span>
+            <span className="text-[13px] text-muted">{d.min}</span>
+          </div>
+        ))}
+      </Card>
+      <Grow />
+      <div className="mt-4 flex flex-col gap-2.5">
+        <Button onClick={() => onStart(data.topics.find((t) => t.id === weak[0]?.topic_id) ?? null)}>{mk.retake.start}</Button>
+        <button onClick={onRestart} className="cursor-pointer py-1 text-[13px] text-muted underline">{mk.course.restart}</button>
+      </div>
+    </>
   );
 }

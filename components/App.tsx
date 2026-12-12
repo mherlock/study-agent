@@ -1,6 +1,6 @@
 "use client";
 // The whole demo path as one client-side state machine. Progress lives in localStorage + Supabase,
-// per signed-in account (or per device for guests). Students pick a course; admins also get a link to /admin.
+// per signed-in account; there is no guest mode. Students pick a course; the admin is sent to /admin.
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, auth } from "@/lib/client";
@@ -20,8 +20,8 @@ interface Saved {
   retake?: { date: string; plan: PlanResponse; score: number };
 }
 
-// undefined = still checking; null = must sign in; "guest" = demo without an account.
-type Who = AuthUserInfo | "guest" | null | undefined;
+// undefined = still checking; null = must sign in.
+type Who = AuthUserInfo | null | undefined;
 
 export default function App() {
   const [who, setWho] = useState<Who>(undefined);
@@ -32,24 +32,21 @@ export default function App() {
         if (user) return setWho(user);
         await auth().signOut();
       }
-      setWho(localStorage.getItem("guest") === "1" ? "guest" : null);
+      setWho(null);
     });
   }, []);
   const signedIn = async () => {
     const { user } = await api.me().catch(() => ({ user: null }));
-    localStorage.removeItem("guest");
     setWho(user ?? null);
   };
   const logout = async () => {
     await auth().signOut();
-    localStorage.removeItem("guest");
     setWho(null);
   };
 
-  if (who === undefined || (who && who !== "guest" && who.role === "admin")) return <><ToAdmin on={!!who} /><Spinner label={mk.loading} /></>;
-  if (who === null) return <Login onDone={signedIn} onGuest={() => { localStorage.setItem("guest", "1"); setWho("guest"); }} />;
-  const user = who === "guest" ? null : who;
-  return <Student key={user?.id ?? "guest"} user={user} onLogout={logout} onLogin={() => { localStorage.removeItem("guest"); setWho(null); }} />;
+  if (who === undefined || (who && who.role === "admin")) return <><ToAdmin on={!!who} /><Spinner label={mk.loading} /></>;
+  if (who === null) return <Login onDone={signedIn} />;
+  return <Student key={who.id} user={who} onLogout={logout} />;
 }
 
 // The admin works on /admin only.
@@ -59,7 +56,7 @@ function ToAdmin({ on }: { on: boolean }) {
   return null;
 }
 
-function Student({ user, onLogout, onLogin }: { user: AuthUserInfo | null; onLogout: () => void; onLogin: () => void }) {
+function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void }) {
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [data, setData] = useState<CourseResponse | null>(null);
   const [err, setErr] = useState("");
@@ -67,8 +64,7 @@ function Student({ user, onLogout, onLogin }: { user: AuthUserInfo | null; onLog
   const [saved, setSaved] = useState<Saved | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Guests keep the old per-device key so the demo path's saved progress still loads.
-  const keyFor = (courseId: string) => user ? `study:${user.id}:${courseId}` : `study:${courseId}`;
+  const keyFor = (courseId: string) => `study:${user.id}:${courseId}`;
   const key = data ? keyFor(data.course.id) : "";
   const save = (s: Saved | null) => {
     setSaved(s);
@@ -82,7 +78,7 @@ function Student({ user, onLogout, onLogin }: { user: AuthUserInfo | null; onLog
     api.course(courseId).catch((e) => { if (!courseId) throw e; localStorage.removeItem("courseId"); return api.course(); }).then((d) => {
       setData(d);
       localStorage.setItem("courseId", d.course.id);
-      const raw = localStorage.getItem(user ? `study:${user.id}:${d.course.id}` : `study:${d.course.id}`);
+      const raw = localStorage.getItem(`study:${user.id}:${d.course.id}`);
       const s = raw ? (JSON.parse(raw) as Saved) : null;
       setSaved(s);
       if (jump && s?.retake) setScreen({ name: "retake" });
@@ -115,7 +111,7 @@ function Student({ user, onLogout, onLogin }: { user: AuthUserInfo | null; onLog
 
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
-  const bar = <AccountBar user={user} onLogout={onLogout} onLogin={onLogin}
+  const bar = <AccountBar user={user} onLogout={onLogout}
     onSwitch={courses.length > 1 && screen.name !== "start" ? () => setScreen({ name: "start" }) : undefined} />;
   if (err) return <>{bar}<ErrorNote text={err} /></>;
   if (!data || busy) return <Spinner label={busy ? mk.diagnostic.making : mk.loading} />;

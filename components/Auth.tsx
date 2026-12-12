@@ -7,7 +7,7 @@ import { mk } from "@/lib/i18n/mk";
 import type { AuthUserInfo } from "@/lib/types";
 import { Button } from "@/components/ui";
 
-export function Login({ onDone, onGuest }: { onDone: () => void; onGuest?: () => void }) {
+export function Login({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,26 +61,21 @@ export function Login({ onDone, onGuest }: { onDone: () => void; onGuest?: () =>
           {mode === "login" ? mk.auth.toSignup : mk.auth.toLogin}
         </button>
       </div>
-      {onGuest && (
-        <div className="mt-auto pt-8">
-          <Button type="button" variant="secondary" onClick={onGuest}>{mk.auth.guest}</Button>
-        </div>
-      )}
     </form>
   );
 }
 
-export function AccountBar({ user, onSwitch, onLogout, onLogin }: {
-  user: AuthUserInfo | null; onSwitch?: () => void; onLogout: () => void; onLogin: () => void;
+export function AccountBar({ user, onSwitch, onLogout }: {
+  user: AuthUserInfo; onSwitch?: () => void; onLogout: () => void;
 }) {
   const link = "cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary";
   return (
     <div className="-mt-8 mb-4 flex items-center justify-between gap-3 text-[13px] text-muted">
-      <span className="truncate">{user ? user.email : mk.auth.guestName}</span>
+      <span className="truncate">{user.email}</span>
       <span className="flex shrink-0 items-center gap-3">
-        {user?.role === "admin" && <Link href="/admin" className={`${link} no-underline`}>{mk.auth.adminLink}</Link>}
+        {user.role === "admin" && <Link href="/admin" className={`${link} no-underline`}>{mk.auth.adminLink}</Link>}
         {onSwitch && <button onClick={onSwitch} className={link}>{mk.auth.switchCourse}</button>}
-        {user ? <button onClick={onLogout} className={link}>{mk.auth.logout}</button> : <button onClick={onLogin} className={link}>{mk.auth.login}</button>}
+        <button onClick={onLogout} className={link}>{mk.auth.logout}</button>
       </span>
     </div>
   );

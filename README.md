@@ -32,9 +32,9 @@ Types for every request and response are in `lib/types.ts`. Team rules are in `A
 The sample course in the stubs is a placeholder, not real course material.
 
 ## Accounts (student and admin)
-- Students sign up and sign in on `/` (Supabase Auth, email + password; `/api/auth/signup` creates a confirmed
-  account, so no confirmation email). "Пробај без сметка" keeps the old per-device guest demo.
-- Personal rows (mastery, attempts, plans, results) are keyed by the account id, or the device id for guests.
+- Students must sign up and sign in on `/` (Supabase Auth, email + password; `/api/auth/signup` creates a confirmed
+  account, so no confirmation email). There is no guest mode.
+- Personal rows (mastery, attempts, plans, results) are keyed by the account id; student routes return 401 when signed out.
 - Admins use `/admin` to add a course from three things: its name, the exam-question material (`.parquet`
   in the vezilka-ai/finki-exam-questions Moodle schema, read in the browser with hyparquet) and the
   "Содржина на предметната програма" `.txt` (numbered lecture and exercise titles). "Готово" calls

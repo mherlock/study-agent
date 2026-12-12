@@ -1,17 +1,8 @@
 "use client";
-// Browser side: Supabase Auth session (or the guest device id) and typed API calls.
+// Browser side: Supabase Auth session and typed API calls.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { browser } from "@/lib/supabase";
 import type * as T from "@/lib/types";
-
-export function deviceId(): string {
-  let id = localStorage.getItem("deviceId");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("deviceId", id);
-  }
-  return id;
-}
 
 let sb: SupabaseClient | null = null;
 export function auth() {
@@ -28,7 +19,7 @@ async function call<Res>(path: string, body?: unknown, method?: string): Promise
   const t = await token();
   const res = await fetch(path, {
     method: method ?? (body === undefined ? "GET" : "POST"),
-    headers: { "content-type": "application/json", "x-device-id": deviceId(), ...(t ? { authorization: `Bearer ${t}` } : {}) },
+    headers: { "content-type": "application/json", ...(t ? { authorization: `Bearer ${t}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));

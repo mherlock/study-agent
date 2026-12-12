@@ -7,7 +7,7 @@ import { chatModel, embedModel, listModels, llmChat, llmEmbed, withLock } from "
 import { lessonPlan } from "@/lib/ai/lessonPlan";
 import { db, getCourse } from "@/lib/server";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export async function GET(req: Request) {
   await connection(); // never prerender
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
         // Runs after the response (fetch tools time out at 60s); the outcome lands in lesson_plans
         // under key "debug:last" (model column = source + reason + ms).
         after(async () => {
-          const r = await lessonPlan(course.id, course.name, examDate, topics, mastery);
+          const r = await lessonPlan(course.id, course.name, examDate, topics, mastery, { timeoutMs: 240000, lockWaitMs: 0 });
           await db().from("lesson_plans").upsert({ key: "debug:last", course_id: course.id, days: r.days,
             model: `${r.source} ${r.model ?? ""} ${r.reason ?? ""} ${Date.now() - t0}ms`.slice(0, 300) });
         });

@@ -31,12 +31,18 @@ export async function GET(req: Request) {
       const { course, topics } = await call<T.CourseResponse>("/api/course");
       const diag = await call<T.DiagnosticResponse>("/api/diagnostic", { courseId: course.id });
       out.diagnostic = diag.questions.map((q) => `${q.type}: ${q.prompt}`);
-      for (const q of diag.questions.slice(0, 4)) {
-        const a = await call<T.AnswerResponse>("/api/answer", { questionId: q.id, answer: q.options?.[0] ?? "Не знам точно." });
+      // Answer the whole diagnostic with "Не знам": every topic must end at 0% mastery.
+      const seen: Record<string, number> = {};
+      for (const q of diag.questions) {
+        const k = seen[q.topic_id] ?? 0;
+        const a = await call<T.AnswerResponse>("/api/answer", { questionId: q.id, answer: "Не знам", diagnosticIndex: k });
+        seen[q.topic_id] = k + 1;
         out[`answer ${q.type}`] = { score: a.score, mastery: a.mastery, citations: a.citations.length };
       }
+      out.topicsInDiagnostic = `${Object.keys(seen).length}/${topics.length}`;
       const exam = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
       const plan = await call<T.PlanResponse>("/api/plan", { courseId: course.id, examDate: exam });
+      out.allDontKnowIsZero = plan.mastery.every((m) => m.score === 0);
       out.plan = { items: plan.plan.items.length, first: plan.plan.items.slice(0, 4), mastery: plan.mastery.map((m) => `${m.topic_name} ${Math.round(m.score * 100)}%`) };
       const pr = await call<T.PracticeResponse>("/api/practice", { topicId: topics[0].id, n: 5 });
       const short = pr.questions.find((q) => q.type === "short");

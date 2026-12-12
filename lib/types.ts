@@ -120,7 +120,11 @@ export interface DiagnosticRequest { courseId: UUID }
 export interface DiagnosticResponse { questions: PublicQuestion[] }
 
 // POST /api/answer
-export interface AnswerRequest { questionId: UUID; answer: string }
+export interface AnswerRequest {
+  questionId: UUID;
+  answer: string;
+  diagnosticIndex?: number; // diagnostic only: answers already given on this topic in this diagnostic
+}
 export interface AnswerResponse {
   score: number; // 0..1
   feedback: string;

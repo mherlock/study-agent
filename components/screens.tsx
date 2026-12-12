@@ -26,7 +26,7 @@ export function Start({ data, onStart }: { data: CourseResponse; onStart: (examD
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
   const [kind, setKind] = useState<"kol" | "isp">("isp");
   const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
-  const n = Math.min(10, data.topics.length * 2);
+  const n = data.topics.length * 2;
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -73,6 +73,7 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
   const [picked, setPicked] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [perTopic, setPerTopic] = useState<Record<string, number>>({});
   useEffect(() => { api.diagnostic({ courseId }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [courseId]);
   if (err) return <ErrorNote text={err} />;
   if (!qs) return <Spinner label={mk.loading} />;
@@ -82,7 +83,9 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
   async function answer(a: string) {
     setBusy(true);
     try {
-      await api.answer({ questionId: q.id, answer: a });
+      const k = perTopic[q.topic_id] ?? 0;
+      await api.answer({ questionId: q.id, answer: a, diagnosticIndex: k });
+      setPerTopic({ ...perTopic, [q.topic_id]: k + 1 });
     } catch { /* a failed save must not block the diagnostic */ }
     setBusy(false);
     setPicked("");

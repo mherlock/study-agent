@@ -16,7 +16,8 @@ export const mk = {
     headline: "Подготви се за испитот, не за сè",
     intro: "Планираме наназад од датумот на испитот, според тоа што паѓало на минатите испити.",
     pick: "Избери предмет",
-    meta: (topics: number, exams: number) => `${topics} теми · ${exams} ${exams === 1 ? "минат испит" : "минати испити"}`,
+    meta: (topics: number, exams: number, questions: number) =>
+      exams ? `${topics} теми · ${exams} ${exams === 1 ? "минат испит" : "минати испити"}` : `${topics} теми · ${questions} испитни задачи`,
     examDate: "Датум на испит",
     kind: "Тип",
     kol: "Колоквиум",

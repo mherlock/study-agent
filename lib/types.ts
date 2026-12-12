@@ -155,5 +155,5 @@ export interface ResultRequest {
 }
 
 // GET /api/course: the demo course with its topics
-export interface CourseResponse { course: Course; topics: Topic[]; pastExams: number; pastYears: number[] }
+export interface CourseResponse { course: Course; topics: Topic[]; pastExams: number; pastYears: number[]; pastQuestions: number }
 export interface ResultResponse { result: ExamResult; plan: Plan; mastery: PlanResponse["mastery"] }

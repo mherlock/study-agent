@@ -8,8 +8,8 @@ import { adminApi, api, auth } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
 import { parseSyllabus } from "@/lib/ingest/syllabus";
 import type { AdminCourse, AuthUserInfo, ImportResponse } from "@/lib/types";
-import { Login } from "@/components/Auth";
-import { Button, Card, ErrorNote, Spinner } from "@/components/ui";
+import { AppHeader, Login } from "@/components/Auth";
+import { Button, Card, ErrorNote, Page, Spinner } from "@/components/ui";
 
 const input = "h-11 w-full rounded-xl border border-line2 bg-card px-3 text-[15px] text-ink";
 const small = "cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary";
@@ -20,18 +20,23 @@ export default function Admin() {
   useEffect(() => { check(); }, [check]);
   const logout = () => auth().signOut().then(() => setWho(null));
 
-  if (who === undefined) return <Spinner label={mk.loading} />;
-  if (!who) return <Login onDone={check} />;
-  if (who.role !== "admin") return <ToStudentApp />;
+  if (who === undefined) return <Page><Spinner label={mk.loading} /></Page>;
+  if (!who) return <Page size="card"><Login onDone={check} /></Page>;
+  if (who.role !== "admin") return <Page><ToStudentApp /></Page>;
   return (
+    <>
+    <AppHeader email={who.email} onLogout={logout} />
+    <Page size="wide">
     <div className="flex flex-col gap-5">
-      <div className="-mt-8 flex items-center justify-between gap-3 text-[13px] text-muted">
+      <div className="-mt-8 flex items-center justify-between gap-3 text-[13px] text-muted lg:hidden">
         <span className="truncate">{who.email}</span>
         <button className={`${small} shrink-0`} onClick={logout}>{mk.auth.logout}</button>
       </div>
       <h1 className="m-0 text-[26px] font-bold leading-[1.15]">{mk.admin.title}</h1>
       <Panel />
     </div>
+    </Page>
+    </>
   );
 }
 
@@ -48,9 +53,9 @@ function Panel() {
   const reload = useCallback(() => adminApi.courses().then((r) => setCourses(r.courses)).catch((e) => setErr((e as Error).message)), []);
   useEffect(() => { reload(); }, [reload]);
   return (
-    <>
-      <NewCourse onDone={reload} />
-      <Card className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+      <div className="lg:col-span-7"><NewCourse onDone={reload} /></div>
+      <Card className="flex flex-col gap-3 lg:col-span-5">
         <div className="text-[15px] font-semibold">{mk.admin.courses}</div>
         {err && <ErrorNote text={err} />}
         {!courses && !err && <Spinner label={mk.loading} />}
@@ -68,7 +73,7 @@ function Panel() {
           </div>
         ))}
       </Card>
-    </>
+    </div>
   );
 }
 

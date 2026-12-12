@@ -15,6 +15,8 @@ export const mk = {
   course: {
     headline: "Подготви се за испитот чекор по чекор",
     intro: "Планот го правиме според датумот на испитот и темите од предметната програма, а вежбаш на прашања од минатите испити.",
+    // Desktop hero only.
+    steps: ["Дијагностички тест: 12 прашања", "План по денови до испитот", "Вежбање и пробни испити од минати рокови"],
     pick: "Избери предмет",
     meta: (topics: number, exams: number, questions: number) =>
       exams ? `${topics} теми · ${exams} ${exams === 1 ? "минат испит" : "минати испити"}` : `${topics} теми · ${questions} испитни задачи`,
@@ -149,6 +151,8 @@ export const mk = {
   shortDay: (iso: string) => `${DOW[d(iso).getUTCDay()]} ${d(iso).getUTCDate()}`,
   dow: (iso: string) => DOW[d(iso).getUTCDay()],
   mastery: (score01: number) => `${Math.round(score01 * 100)}%`, // DB keeps 0..1, UI shows percent
+  // Desktop top bar tabs.
+  nav: { plan: "План", practice: "Вежбање", mock: "Пробен испит", report: "Го полагав испитот", backToPlan: "← План" },
   auth: {
     title: "Најави се",
     intro: "Со сметка напредокот те чека на секој уред.",

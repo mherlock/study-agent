@@ -22,13 +22,24 @@ function hotTopics(res: PlanResponse, topics: Topic[]) {
 }
 
 // ---------- 1. Course + exam date ----------
-export function Start({ data, courses, onPick, onStart }: {
+// A course with a saved plan: shown under "Во тек" and continued instead of starting a new diagnostic.
+export interface CourseProgress { examDate: string; daysLeft: number; today: number; knowledge: number }
+
+export function Start({ data, courses, onPick, onStart, progressOf, onContinue }: {
   data: CourseResponse; courses?: CourseSummary[]; onPick?: (id: string) => void; onStart: (examDate: string) => void;
+  progressOf?: (courseId: string) => CourseProgress | null; onContinue?: () => void;
 }) {
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
   const [kind, setKind] = useState<"kol" | "isp">("isp");
   const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
   const n = data.topics.length * 2;
+  const all = courses?.length ? courses : [{ id: data.course.id, name: data.course.name, topics: data.topics.length, pastQuestions: data.pastQuestions, exam_date: data.course.exam_date }];
+  const rows = all.map((c) => ({ c, p: progressOf?.(c.id) ?? null }));
+  const groups = [
+    { title: mk.course.inProgress, hint: mk.course.inProgressHint, list: rows.filter((r) => r.p) },
+    { title: mk.course.waiting, hint: mk.course.waitingHint, list: rows.filter((r) => !r.p) },
+  ];
+  const cur = rows.find((r) => r.c.id === data.course.id)?.p ?? null; // selected course already has a plan
   return (
     // lg: hero on the left, a 480px form card on the right.
     <div className="flex grow flex-col lg:grid lg:min-h-[600px] lg:grid-cols-[minmax(0,1fr)_480px] lg:items-center lg:gap-16">
@@ -42,21 +53,35 @@ export function Start({ data, courses, onPick, onStart }: {
       </div>
       <div className="flex grow flex-col lg:grow-0 lg:gap-5 lg:rounded-2xl lg:border lg:border-line lg:bg-card lg:p-6">
       <div className="mt-6 flex flex-col gap-2.5 lg:mt-0">
-        <div className="text-sm font-semibold">{mk.course.pick}</div>
-        {(courses?.length ? courses : [{ id: data.course.id, name: data.course.name, topics: data.topics.length, pastQuestions: data.pastQuestions, exam_date: data.course.exam_date }]).map((c) => {
-          const on = c.id === data.course.id;
-          return (
-            <button key={c.id} onClick={() => onPick?.(c.id)}
-              className={`flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-card px-4 py-3 text-ink ${on ? "border-2 border-primary" : "border border-line"}`}>
-              <span className="flex flex-col gap-0.5 text-left">
-                <span className="text-[15px] font-semibold">{c.name}</span>
-                <span className="text-[13px] text-muted">{on ? mk.course.meta(data.topics.length, data.pastExams, data.pastQuestions) : mk.course.meta(c.topics, 0, c.pastQuestions)}</span>
-              </span>
-              {on && <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-            </button>
-          );
-        })}
+        {groups.map((g) => g.list.length > 0 && (
+          <div key={g.title} className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-3 text-[13px] font-semibold text-muted"><span>{g.title}</span><span className="font-normal">{g.hint}</span></div>
+            {g.list.map(({ c, p }) => {
+              const on = c.id === data.course.id;
+              return (
+                <button key={c.id} onClick={() => onPick?.(c.id)}
+                  className={`flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-card px-4 py-3 text-ink ${on ? "border-2 border-primary" : "border border-line"}`}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1 text-left">
+                    <span className="text-[15px] font-semibold">{c.name}</span>
+                    <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                      <span className={`rounded-full px-2 py-[3px] text-[11px] font-semibold ${p ? "bg-weak-soft text-[#7A330A]" : "bg-chip text-ink2"}`}>{p ? mk.course.todayTasks(p.today) : mk.course.noDiag}</span>
+                      <span>{p ? mk.course.examIn(p.examDate, p.daysLeft) : on ? mk.course.meta(data.topics.length, 0, data.pastQuestions) : mk.course.meta(c.topics, 0, c.pastQuestions)}</span>
+                    </span>
+                    {p && (
+                      <span className="flex items-center gap-2 text-xs text-muted">
+                        <span className="h-[5px] flex-1 overflow-hidden rounded-[3px] bg-track"><span className="block h-full rounded-[3px] bg-primary" style={{ width: `${Math.round(p.knowledge * 100)}%` }} /></span>
+                        {mk.course.knowledge(p.knowledge)}
+                      </span>
+                    )}
+                  </span>
+                  {on && <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
+      {!cur && (
       <div className="mt-6 grid grid-cols-2 gap-3 lg:mt-0">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.course.examDate}
           <input type="date" min={addDays(todayIso(), 1)} value={date} onChange={(e) => setDate(e.target.value)}
@@ -70,10 +95,13 @@ export function Start({ data, courses, onPick, onStart }: {
           </div>
         </div>
       </div>
+      )}
       <Grow />
       <div className="mt-6 flex flex-col gap-2.5 lg:mt-0">
-        <Button disabled={!date} onClick={() => onStart(date)}>{mk.course.start}</Button>
-        <div className="text-center text-[13px] text-muted">{mk.course.note(n)}</div>
+        {cur
+          ? <Button onClick={onContinue}>{mk.course.continue}</Button>
+          : <Button disabled={!date} onClick={() => onStart(date)}>{mk.course.start}</Button>}
+        <div className="text-center text-[13px] text-muted">{cur ? mk.course.continueNote(cur.examDate, cur.knowledge, cur.today) : mk.course.note(n)}</div>
       </div>
       </div>
     </div>

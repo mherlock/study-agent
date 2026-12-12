@@ -8,7 +8,7 @@ import { mk } from "@/lib/i18n/mk";
 import type { AuthUserInfo, CourseResponse, CourseSummary, PlanResponse, Topic } from "@/lib/types";
 import { ErrorNote, Page, Spinner } from "@/components/ui";
 import { AccountBar, AppHeader, Login, type Tab } from "@/components/Auth";
-import { Diagnostic, Mock, PlanView, Practice, Report, Retake, Start } from "@/components/screens";
+import { daysLeft, Diagnostic, Mock, PlanView, Practice, Report, Retake, Start, todayIso, type CourseProgress } from "@/components/screens";
 
 type Home = { name: "plan" } | { name: "retake" };
 type Screen = { name: "start" } | { name: "diagnostic" } | Home | { name: "practice"; topic: Topic; day?: string } | { name: "mock" } | { name: "report" };
@@ -66,6 +66,20 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
 
   const keyFor = (courseId: string) => `study:${user.id}:${courseId}`;
   const key = data ? keyFor(data.course.id) : "";
+  // A course is "in progress" once this student has a plan for it (start screen groups).
+  const progressOf = (courseId: string): CourseProgress | null => {
+    const raw = localStorage.getItem(keyFor(courseId));
+    const s = raw ? (JSON.parse(raw) as Saved) : null;
+    const p = s?.retake?.plan ?? s?.plan;
+    if (!s || !p) return null;
+    const exam = s.retake?.date ?? s.examDate;
+    const next = p.plan.items.find((i) => i.date >= todayIso())?.date;
+    return {
+      examDate: exam, daysLeft: daysLeft(exam),
+      today: next ? p.plan.items.filter((i) => i.date === next).length : 0,
+      knowledge: p.mastery.length ? p.mastery.reduce((a, m) => a + m.score, 0) / p.mastery.length : 0,
+    };
+  };
   const save = (s: Saved | null) => {
     setSaved(s);
     if (!key) return;
@@ -153,7 +167,8 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
   if (!data) return null;
   switch (screen.name) {
     case "start":
-      return <Start key={data.course.id} data={data} courses={courses} onPick={(id) => { setData(null); open(id); }}
+      return <Start key={data.course.id} data={data} courses={courses} onPick={(id) => { setData(null); open(id, false); }}
+        progressOf={progressOf} onContinue={() => setScreen(saved?.retake ? { name: "retake" } : { name: "plan" })}
         onStart={(d) => { save({ examDate: d }); setScreen({ name: "diagnostic" }); }} />;
     case "diagnostic":
       return <Diagnostic courseId={data.course.id} topics={data.topics} onBack={() => setScreen({ name: "start" })} onDone={() => makePlan(saved!.examDate)} />;

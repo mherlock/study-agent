@@ -39,7 +39,7 @@ export function Start({ data, onStart }: { data: CourseResponse; onStart: (examD
         <button className="flex min-h-16 w-full items-center justify-between gap-3 rounded-[14px] border-2 border-primary bg-card px-4 py-3 text-ink">
           <span className="flex flex-col gap-0.5 text-left">
             <span className="text-[15px] font-semibold">{data.course.name}</span>
-            <span className="text-[13px] text-muted">{mk.course.meta(data.topics.length, data.pastExams)}</span>
+            <span className="text-[13px] text-muted">{mk.course.meta(data.topics.length, data.pastExams, data.pastQuestions)}</span>
           </span>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2743C4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         </button>
@@ -96,7 +96,7 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
       </div>
       <div className="mt-5 flex flex-col gap-3">
         <div className="flex gap-2"><Chip tone="blue">{topic}</Chip><Chip>{q.type === "mcq" ? mk.diagnostic.mcq : mk.diagnostic.short}</Chip></div>
-        <h1 className="m-0 text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
+        <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
       </div>
       <div className="mt-5 flex flex-col gap-2.5">
         {q.type === "mcq" ? q.options!.map((o, k) => (
@@ -226,7 +226,7 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
       {qs && !qs.length && <p>{mk.practice.empty}</p>}
       {q && (
         <div className="mt-4 flex flex-col gap-4">
-          <h1 className="m-0 text-lg font-semibold leading-[1.35]">{q.prompt}</h1>
+          <h1 className="m-0 whitespace-pre-line text-lg font-semibold leading-[1.35]">{q.prompt}</h1>
           {q.type === "mcq" ? (
             <div className="flex flex-col gap-2.5">
               {q.options!.map((o, k) => (
@@ -244,11 +244,11 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
             <>
               <textarea aria-label={mk.practice.yourAnswer} rows={6} value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={busy}
                 placeholder={mk.practice.placeholder} className="w-full resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] leading-normal" />
-              <Button disabled={busy || answer.trim().length < 2} onClick={() => submit(answer)}>{busy ? mk.grading : mk.practice.submit}</Button>
+              <Button disabled={busy || answer.trim().length < 1} onClick={() => submit(answer)}>{busy ? mk.grading : mk.practice.submit}</Button>
             </>
           )}
           {busy && q.type === "mcq" && <Spinner label={mk.grading} />}
-          {res && <GradeCard res={res} short={q.type === "short"} />}
+          {res && <GradeCard res={res} short={q.type === "short" && !!res.rubric} />}
           {res && (
             <div className="flex items-center justify-between text-[13px] text-muted">
               <span>{mk.practice.masteryOf(topic.name)}</span>
@@ -354,7 +354,7 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
               <span className="font-semibold">{mk.mock.task(cur + 1)} · {topicName(q.topic_id)}</span>
               <span className="text-muted">{mk.mock.points(q.points)}</span>
             </div>
-            <div className="text-base leading-[1.45]">{q.prompt}</div>
+            <div className="whitespace-pre-line text-base leading-[1.45]">{q.prompt}</div>
             {q.based_on_year && <div className="self-start rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs text-primary-ink">{mk.mock.similar(q.based_on_year)}</div>}
           </Card>
           {results ? (

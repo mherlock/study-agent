@@ -10,7 +10,7 @@ export async function GET() {
     const { course, topics } = await getCourse();
     const { data } = await db().from("past_questions").select("year").eq("course_id", course.id);
     const years = [...new Set((data ?? []).map((r) => r.year as number | null).filter((y): y is number => !!y))].sort();
-    const res: CourseResponse = { course, topics, pastExams: years.length, pastYears: years };
+    const res: CourseResponse = { course, topics, pastExams: years.length, pastYears: years, pastQuestions: data?.length ?? 0 };
     return Response.json(res);
   } catch (e) {
     return fail(e);

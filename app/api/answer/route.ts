@@ -3,12 +3,22 @@
 import { fail, readBody, need, HttpError } from "@/lib/api";
 import { gradeShort } from "@/lib/ai/questions";
 import { updateMastery } from "@/lib/logic/mastery";
-import { norm } from "@/lib/questions";
+import { isNumeric, norm, numberMatches } from "@/lib/questions";
 import { chunksById, retrieve } from "@/lib/retrieval/retrieve";
 import { db, deviceId } from "@/lib/server";
 import type { AnswerRequest, AnswerResponse, Citation, Question } from "@/lib/types";
 
 export const maxDuration = 60;
+
+// Quote the part of the source chunk that holds this question, when it is there.
+function cite(chunks: { id: string; content: string; source: string; page: number | null }[], prompt: string): Citation[] {
+  const key = prompt.replace(/^Дополнете ја празнината \(____\):\s*/, "").split("____")[0].slice(0, 40);
+  return chunks.slice(0, 1).map((c) => {
+    const at = Math.max(0, key.length > 10 ? c.content.indexOf(key) : 0);
+    const text = c.content.slice(at);
+    return { chunk_id: c.id, source: c.source, page: c.page, quote: (at > 0 ? "…" : "") + text.slice(0, 220) + (text.length > 220 ? "…" : "") };
+  });
+}
 
 export async function POST(req: Request) {
   try {
@@ -27,7 +37,11 @@ export async function POST(req: Request) {
     if (question.type === "mcq") {
       score = norm(answer) === norm(question.answer) ? 1 : 0;
       feedback = score ? "Точно." : `Точниот одговор е: ${question.answer}`;
-      citations = chunks.slice(0, 1).map((c) => ({ chunk_id: c.id, source: c.source, page: c.page, quote: c.content.slice(0, 220) + (c.content.length > 220 ? "…" : "") }));
+      citations = cite(chunks, question.prompt);
+    } else if (isNumeric(question)) {
+      score = numberMatches(answer, question.answer) ? 1 : 0;
+      feedback = score ? "Точно." : `Точниот одговор е: ${question.answer}`;
+      citations = cite(chunks, question.prompt);
     } else {
       if (!chunks.length) {
         const { data: topic } = await sb.from("topics").select("course_id").eq("id", question.topic_id).single();

@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       const t0 = Date.now();
       const res = await fetch(origin + path, {
         method: body === undefined ? "GET" : "POST",
-        headers: { "content-type": "application/json", "x-device-id": device, cookie: req.headers.get("cookie") ?? "" },
+        headers: { "content-type": "application/json", "x-device-id": device, "x-admin-token": process.env.ADMIN_TOKEN ?? "", cookie: req.headers.get("cookie") ?? "" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const data = await res.json();

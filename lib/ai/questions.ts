@@ -33,7 +33,10 @@ const questionSchema = {
 
 type RawQ = { type: "mcq" | "short"; prompt: string; options?: string[]; answer: string; rubric?: { criterion: string; points: number }[]; sources: number[] };
 
-function toQuestion(topicId: string, chunks: RetrievedChunk[], r: RawQ): Omit<Question, "id"> | null {
+function toQuestion(topicId: string, chunks: RetrievedChunk[], raw: RawQ): Omit<Question, "id"> | null {
+  // The model sometimes renames fields; accept the common variants.
+  const x = raw as RawQ & { question?: string; text?: string; correct_answer?: string; model_answer?: string };
+  const r: RawQ = { ...raw, prompt: x.prompt ?? x.question ?? x.text ?? "", answer: x.answer ?? x.correct_answer ?? x.model_answer ?? "", sources: Array.isArray(raw.sources) ? raw.sources.map(Number) : [] };
   if (!r.prompt || !r.answer) return null;
   if (r.type === "mcq") {
     const opts = (r.options ?? []).map((o) => String(o).replace(/^\s*[A-DА-Г][).:]\s+/, "").trim()).filter(Boolean);
@@ -103,15 +106,17 @@ export const gradeShort: GradeShort = async (question, answer, chunks) => {
       content: `Прашање: ${question.prompt}\nМодел-одговор: ${question.answer}\nРубрика:\n${rubric.map((r) => `- ${r.criterion} (${r.points} п.)`).join("\n")}\n\nИзвори:\n${sources(chunks)}\n\nОдговор на студентот:\n"""${answer.slice(0, 3000)}"""\n\nЗа секој критериум дај "earned" (0 до поените). "feedback": 1-2 реченици што недостасува. "quotes": до 2 кратки цитати од изворите (број на извор + дословен цитат) што го покажуваат точниот одговор. Врати JSON.`,
     },
   ], gradeSchema);
+  const got = (res.rubric ?? []) as { earned?: number; score?: number; points_earned?: number }[];
   const graded = rubric.map((r, i) => {
-    const g = res.rubric[i];
-    return { ...r, earned: Math.max(0, Math.min(r.points, Number(g?.earned) || 0)) };
+    const g = got[i];
+    const e = Number(g?.earned ?? g?.points_earned ?? g?.score);
+    return { ...r, earned: Math.max(0, Math.min(r.points, Number.isFinite(e) ? e : 0)) };
   });
   const total = graded.reduce((s, r) => s + r.points, 0) || 1;
   const citations: Citation[] = (res.quotes ?? [])
     .map((q) => ({ c: chunks[q.source - 1], quote: q.quote }))
     .filter((x) => x.c)
     .map(({ c, quote }) => ({ chunk_id: c.id, source: c.source, page: c.page, quote }));
-  const grade: Grade = { score: graded.reduce((s, r) => s + r.earned, 0) / total, feedback: res.feedback, rubric: graded, citations };
+  const grade: Grade = { score: graded.reduce((s, r) => s + r.earned, 0) / total, feedback: res.feedback ?? "", rubric: graded, citations };
   return grade;
 };

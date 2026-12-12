@@ -202,7 +202,6 @@ function NewCourse({ onDone }: { onDone: () => void }) {
           <div className="font-semibold text-primary">{mk.admin.ready}</div>
           <div className="text-ink2">{mk.admin.readyStats(result.topics.length, result.questions, result.pastQuestions)}</div>
           {result.topics.map((t) => <div key={t.name}>• {t.name} ({t.questions})</div>)}
-          <div className="mt-1 whitespace-pre-line text-muted">{result.lectures.map((l) => mk.admin.lectureRow(l.n, l.title, l.questions, l.exercise)).join("\n")}</div>
         </div>
       )}
     </Card>

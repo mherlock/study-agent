@@ -183,7 +183,6 @@ export const mk = {
     embedding: (left: number) => `Ги вградувам изворите… уште ${left}`,
     ready: "Предметот е подготвен за студентите.",
     readyStats: (topics: number, qs: number, past: number) => `${topics} теми · ${qs} прашања · ${past} испитни задачи за пробен испит`,
-    lectureRow: (n: string, title: string, q: number, ex: string | null) => `Предавање ${n}: ${title} · ${q} прашања${ex ? ` · Вежби ${ex}` : ""}`,
     badParquet: "Не можам да го прочитам parquet фајлот.",
     noLectures: "Во фајлот нема нумерирани предавања.",
     courses: "Постоечки предмети",

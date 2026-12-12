@@ -196,3 +196,15 @@ export interface AdminCourse extends Course {
   pastWithoutVariant: string[]; // past question ids that have no mock-exam variant yet
   sources: { source: string; chunks: number }[];
 }
+
+// POST /api/admin/import: what the admin sees after "Готово"
+export interface ImportResponse {
+  courseId: UUID;
+  topics: { name: string; questions: number }[];
+  lectures: { n: string; title: string; questions: number; exercise: string | null }[];
+  exercises: number;
+  chunks: number;
+  questions: number;
+  pastQuestions: number;
+  stats: Record<string, number>;
+}

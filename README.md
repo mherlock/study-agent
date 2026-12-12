@@ -35,8 +35,12 @@ The sample course in the stubs is a placeholder, not real course material.
 - Students sign up and sign in on `/` (Supabase Auth, email + password; `/api/auth/signup` creates a confirmed
   account, so no confirmation email). "Пробај без сметка" keeps the old per-device guest demo.
 - Personal rows (mastery, attempts, plans, results) are keyed by the account id, or the device id for guests.
-- Admins use `/admin` to create courses, set topics and weights, upload `.txt`/`.md` materials, add past exam
-  questions, and press "Подготви прашања" (embed + practice questions + mock-exam variants).
+- Admins use `/admin` to add a course from three things: its name, the exam-question material (`.parquet`
+  in the vezilka-ai/finki-exam-questions Moodle schema, read in the browser with hyparquet) and the
+  "Содржина на предметната програма" `.txt` (numbered lecture and exercise titles). "Готово" calls
+  `/api/admin/import`: each question goes to its closest lecture (embeddings), the LLM groups lectures into
+  topics (fallback: one topic per lecture), sources read "Предавање N: …" + the matching "Вежби N: …",
+  then the page embeds the sources. A course with the same name is replaced.
 - Make an account admin: `POST /api/admin/promote { "email": "…" }` with the `x-admin-token` header, or in SQL:
   `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '…';`
 - Every `/api/admin/*` route accepts either `ADMIN_TOKEN` or a signed-in admin.

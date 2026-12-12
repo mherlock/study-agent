@@ -65,7 +65,9 @@ function parseDays(text: string): RawDay[] {
   return Array.isArray(json) ? json : json.days ?? [];
 }
 
-const strs = (x: unknown, max: number) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string" && s.trim() !== "").map((s) => s.trim()).slice(0, max) : []);
+// Qwen sometimes slips into Chinese characters mid-sentence; such lines are dropped.
+const CJK = /[\u3000-\u9fff\uac00-\ud7af]/;
+const strs = (x: unknown, max: number) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string" && s.trim() !== "" && !CJK.test(s)).map((s) => s.trim()).slice(0, max) : []);
 
 // Model output is trusted only where it matches the code plan: same dates, lecture and exercise
 // names only from the list it was given. Anything missing comes from the code-made day.
@@ -82,7 +84,7 @@ function merge(code: LessonDay[], raw: RawDay[]): LessonDay[] {
     const tasks = strs(r.tasks, 4);
     return {
       ...c,
-      title: typeof r.title === "string" && r.title.trim() ? r.title.trim().slice(0, 80) : c.title,
+      title: typeof r.title === "string" && r.title.trim() && !CJK.test(r.title) ? r.title.trim().slice(0, 80) : c.title,
       lectures: pick(r.lectures, c.lectures),
       exercises: pick(r.exercises, c.exercises),
       tasks: tasks.length >= 2 ? tasks : c.tasks,
@@ -99,7 +101,7 @@ function prompt(courseName: string, examDate: string, days: LessonDay[], items: 
     allowed_exercises: d.exercises,
   })).filter((d) => !d.mock);
   return [
-    { role: "system" as const, content: "Ти си асистент за учење на ФИНКИ. Пишуваш кратки, конкретни дневни лекции на македонски. Одговараш САМО со JSON, без друг текст." },
+    { role: "system" as const, content: "Ти си асистент за учење на ФИНКИ. Пишуваш кратки, конкретни дневни лекции на македонски јазик (кирилица; технички термини може на англиски; без кинески или руски зборови). Одговараш САМО со JSON, без друг текст." },
     { role: "user" as const, content:
 `Предмет: ${courseName}. Испит: ${examDate}.
 Распоредот (датуми, теми, минути) е веќе одреден и НЕ го менуваш. За секој ден напиши лекција:

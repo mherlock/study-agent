@@ -13,8 +13,8 @@ export const mk = {
   back: "Назад",
   backToPlan: "Назад кон планот",
   course: {
-    headline: "Подготви се за испитот, не за сè",
-    intro: "Планираме наназад од датумот на испитот, според тоа што паѓало на минатите испити.",
+    headline: "Подготви се за испитот чекор по чекор",
+    intro: "Планот го правиме според датумот на испитот и темите од предметната програма, а вежбаш на прашања од минатите испити.",
     pick: "Избери предмет",
     meta: (topics: number, exams: number, questions: number) =>
       exams ? `${topics} теми · ${exams} ${exams === 1 ? "минат испит" : "минати испити"}` : `${topics} теми · ${questions} испитни задачи`,
@@ -56,6 +56,10 @@ export const mk = {
     activity: { practice: "Вежбање", mock: "Пробен испит", review: "Повторување" },
     mockEvery: "Пробен испит на секои 4 дена и пред испитот.",
     start: "Започни денешна сесија",
+    startNext: "Започни ја следната сесија",
+    next: (iso: string) => `Следно · ${DAYS[d(iso).getUTCDay()]}, ${d(iso).getUTCDate()} ${MONTHS[d(iso).getUTCMonth()]}`,
+    dayDone: (iso: string, answered: number, total: number, gain: number) =>
+      `${DAYS[d(iso).getUTCDay()]}, ${d(iso).getUTCDate()} ${MONTHS[d(iso).getUTCMonth()]} е завршена · ${answered}/${total} прашања · ${gain >= 0 ? "+" : "−"}${Math.round(Math.abs(gain) * 100)}%`,
     mock: "Пробен испит",
     report: "Го полагав испитот",
     lessonsTitle: "Лекции по денови",

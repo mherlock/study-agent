@@ -52,6 +52,9 @@ export async function GET(req: Request) {
       }
       const mock = await call<T.MockResponse>("/api/mock", { courseId: course.id });
       out.mock = { n: mock.exam.questions.length, points: mock.exam.questions.map((q) => q.points), first: mock.exam.questions[0]?.prompt };
+      const day = new Date().toISOString().slice(0, 10);
+      const prog = await call<T.ProgressResponse>("/api/progress", { courseId: course.id, done: { day, questions: 8, answered: 8, gain: 0.1 } });
+      out.progress = prog.days;
       const r = await call<T.ResultResponse>("/api/result", { courseId: course.id, score: 38, passed: false });
       out.retake = { items: r.plan.items.length, first: r.plan.items.slice(0, 3) };
       out.ok = true;

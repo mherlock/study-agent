@@ -11,7 +11,7 @@ import { AccountBar, Login } from "@/components/Auth";
 import { Diagnostic, Mock, PlanView, Practice, Report, Retake, Start } from "@/components/screens";
 
 type Home = { name: "plan" } | { name: "retake" };
-type Screen = { name: "start" } | { name: "diagnostic" } | Home | { name: "practice"; topic: Topic } | { name: "mock" } | { name: "report" };
+type Screen = { name: "start" } | { name: "diagnostic" } | Home | { name: "practice"; topic: Topic; day?: string } | { name: "mock" } | { name: "report" };
 
 interface Saved {
   examDate: string;
@@ -122,7 +122,11 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
     if (home.name === "plan" && saved) makePlan(saved.examDate);
     else setScreen(home);
   };
-  const practice = (t: Topic | null) => t && setScreen({ name: "practice", topic: t });
+  // day: the plan day this session belongs to; finishing it marks that day done.
+  const practice = (t: Topic | null, day?: string) => t && setScreen({ name: "practice", topic: t, day });
+  const finishDay = (day: string, s: { questions: number; answered: number; gain: number }) => {
+    api.progress({ courseId: data!.course.id, done: { day, ...s } }).catch(() => {}).finally(goHome);
+  };
   const restart = () => { save(null); setScreen({ name: "start" }); };
 
   return show(view());
@@ -141,7 +145,7 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
       return saved?.retake ? <Retake res={saved.retake.plan} data={data} retakeDate={saved.retake.date} score={saved.retake.score}
         predicted={saved.lastMock ?? null} onStart={practice} onRestart={restart} /> : null;
     case "practice":
-      return <Practice topic={screen.topic} onBack={goHome} />;
+      return <Practice topic={screen.topic} onBack={goHome} onFinish={screen.day ? (s) => finishDay(screen.day!, s) : undefined} />;
     case "mock":
       return <Mock data={data} onBack={goHome} onReport={() => setScreen({ name: "report" })}
         onScore={(s) => save({ ...saved!, lastMock: s })} />;

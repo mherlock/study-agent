@@ -25,6 +25,18 @@ export const mk = {
     kol: "Колоквиум",
     isp: "Испит",
     start: "Започни дијагностички тест",
+    // Course list groups (start screen).
+    inProgress: "Во тек",
+    inProgressHint: "продолжи каде што застана",
+    waiting: "Чекаат дијагностика",
+    waitingHint: "12 прашања, па план",
+    noDiag: "Без дијагностика",
+    todayTasks: (n: number) => `Денес: ${n} ${n === 1 ? "задача" : "задачи"}`,
+    examIn: (iso: string, n: number) => `испит ${d(iso).getUTCDate()} ${MONTHS[d(iso).getUTCMonth()]} · уште ${n} ${n === 1 ? "ден" : "дена"}`,
+    knowledge: (p: number) => `знаење ${Math.round(p * 100)}%`,
+    continue: "Продолжи со планот",
+    continueNote: (iso: string, p: number, n: number) =>
+      `Испит ${d(iso).getUTCDate()} ${MONTHS[d(iso).getUTCMonth()]} · знаење ${Math.round(p * 100)}% · денес ${n} ${n === 1 ? "задача" : "задачи"}`,
     note: (n: number) => `${n} прашања · околу ${Math.max(5, Math.round(n * 1.5))} минути · „Не знам“ е дозволено`,
     restart: "Почни одново",
   },

@@ -130,6 +130,7 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
   const [lp, setLp] = useState<LessonPlanResponse | null>(cached);
   const [err, setErr] = useState(false);
   const [all, setAll] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (typeof window !== "undefined" && localStorage.getItem(key)) return;
     let live = true;
@@ -146,19 +147,27 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
     }).catch(() => live && setErr(true));
     load();
     return () => { live = false; if (timer) clearTimeout(timer); };
-  }, [key, courseId, examDate]);
+  }, [key, courseId, examDate, attempt]);
   if (err) return null;
-  const days = lp ? (all ? lp.days : lp.days.slice(0, 3)) : [];
+  // Only the AI-written plan is shown; until it arrives the card shows a spinner (no code-plan placeholder).
+  const ai = lp?.source === "ai" ? lp : null;
+  const gaveUp = !!lp && !ai && !lp.pending;
+  const days = ai ? (all ? ai.days : ai.days.slice(0, 3)) : [];
   return (
     <Card className="mt-[18px] flex flex-col gap-3">
       <div className="text-base font-semibold">{mk.plan.lessonsTitle}</div>
-      {!lp && <Spinner label={mk.plan.lessonsLoading} />}
-      {lp && (
+      {!ai && !gaveUp && <Spinner label={mk.plan.lessonsPending} />}
+      {gaveUp && (
+        <div className="flex flex-col items-start gap-1.5">
+          <div className="text-[13px] text-muted">{mk.plan.lessonsFailed}</div>
+          <button type="button" onClick={() => { setLp(null); setAttempt(attempt + 1); }} className="cursor-pointer py-1 text-[13px] font-semibold text-primary">
+            {mk.plan.lessonsRetry}
+          </button>
+        </div>
+      )}
+      {ai && (
         <>
-          <div className={`flex items-center gap-2 text-xs ${lp.source === "ai" ? "text-primary-ink" : "text-muted"}`} role="status">
-            {lp.pending && <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />}
-            <span>{lp.source === "ai" ? mk.plan.lessonsAi(lp.model ?? "Qwen") : lp.pending ? mk.plan.lessonsPending : mk.plan.lessonsCode}</span>
-          </div>
+          <div className="text-xs text-primary-ink">{mk.plan.lessonsAi(ai.model ?? "Qwen")}</div>
           {days.map((day) => (
             <div key={day.date} className="flex flex-col gap-1.5 border-t border-line pt-3">
               <div className="flex items-baseline justify-between gap-2">
@@ -171,7 +180,7 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
               </ul>
             </div>
           ))}
-          {lp.days.length > 3 && (
+          {ai.days.length > 3 && (
             <button type="button" onClick={() => setAll(!all)} className="cursor-pointer self-start py-1 text-[13px] font-semibold text-primary">
               {all ? mk.plan.lessonsLess : mk.plan.lessonsMore}
             </button>

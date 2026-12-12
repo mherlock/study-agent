@@ -15,7 +15,7 @@ export const maxDuration = 120;
 
 export async function POST(req: Request) {
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const b = await readBody<Bundle>(req);
     need(b.course?.name, "course.name");
     const sb = db();

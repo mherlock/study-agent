@@ -57,7 +57,7 @@ export function Option({ letter, text, selected, state, onClick, disabled }: {
   return (
     <button onClick={onClick} disabled={disabled} className={`flex min-h-[58px] w-full cursor-pointer items-center gap-3.5 rounded-[14px] bg-card px-3.5 py-2.5 text-left text-ink ${border}`}>
       <span className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${dot}`}>{letter}</span>
-      <span className="text-base font-medium">{text}</span>
+      <span className="text-base font-medium"><Rich text={text} /></span>
     </button>
   );
 }
@@ -90,3 +90,12 @@ export const Cross = () => (
 export const DocIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d="M4 5h11l5 5v9a1 1 0 0 1-1 1H4z" /><path d="M15 5v5h5" /></svg>
 );
+
+// Question text with [[img:URL]] tokens (images from the course material) shown as pictures.
+export function Rich({ text }: { text: string }) {
+  const parts = text.split(/\[\[img:([^\]]+)\]\]/);
+  return <>{parts.map((p, i) => i % 2
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img key={i} src={p} alt="" className="my-2 block h-auto max-w-full rounded-lg border border-line" />
+    : p)}</>;
+}

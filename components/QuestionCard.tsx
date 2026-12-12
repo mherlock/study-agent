@@ -2,7 +2,7 @@
 // Grade display shared by practice and the mock exam (design: Practice screen).
 import { mk } from "@/lib/i18n/mk";
 import type { AnswerResponse, Citation } from "@/lib/types";
-import { Check, Cross, DocIcon } from "@/components/ui";
+import { Check, Cross, DocIcon, Rich } from "@/components/ui";
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
@@ -24,7 +24,7 @@ export function GradeCard({ res, points, details }: { res: AnswerResponse; point
       </div>
       <div className="flex flex-col gap-1">
         <div className="text-xs font-semibold text-muted">{mk.practice.correctAnswer}</div>
-        <div className="whitespace-pre-line text-sm leading-[1.45] text-ink">{res.correctAnswer}</div>
+        <div className="whitespace-pre-line text-sm leading-[1.45] text-ink"><Rich text={res.correctAnswer} /></div>
       </div>
       {res.citations.length > 0 ? <SourceBlock c={res.citations[0]} /> : <div className="text-[13px] text-weak-ink">{mk.practice.unverified}</div>}
       {details && res.rubric && (

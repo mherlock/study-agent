@@ -179,3 +179,32 @@ export interface LessonPlanResponse { days: LessonDay[]; source: "ai" | "code"; 
 // GET /api/course: the demo course with its topics
 export interface CourseResponse { course: Course; topics: Topic[]; pastExams: number; pastYears: number[]; pastQuestions: number }
 export interface ResultResponse { result: ExamResult; plan: Plan; mastery: PlanResponse["mastery"] }
+
+// GET /api/courses: the course picker
+export interface CourseSummary { id: UUID; name: string; exam_date: string | null; topics: number; pastQuestions: number }
+
+// GET /api/auth/me
+export interface AuthUserInfo { id: UUID; email: string; role: "admin" | "student" }
+
+// GET /api/admin/courses: what the admin page shows per course
+export interface AdminTopic extends Topic { chunks: number; questions: number }
+export interface AdminCourse extends Course {
+  topics: AdminTopic[];
+  chunks: number;
+  unembedded: number;
+  pastQuestions: number;
+  pastWithoutVariant: string[]; // past question ids that have no mock-exam variant yet
+  sources: { source: string; chunks: number }[];
+}
+
+// POST /api/admin/import: what the admin sees after "Готово"
+export interface ImportResponse {
+  courseId: UUID;
+  topics: { name: string; questions: number }[];
+  lectures: { n: string; title: string; questions: number; exercise: string | null }[];
+  exercises: number;
+  chunks: number;
+  questions: number;
+  pastQuestions: number;
+  stats: Record<string, number>;
+}

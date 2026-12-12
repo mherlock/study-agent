@@ -5,7 +5,7 @@ import { gradeShort } from "@/lib/ai/questions";
 import { updateMastery } from "@/lib/logic/mastery";
 import { isNumeric, norm, numberMatches } from "@/lib/questions";
 import { chunksById, retrieve } from "@/lib/retrieval/retrieve";
-import { db, deviceId } from "@/lib/server";
+import { db, userId } from "@/lib/server";
 import type { AnswerRequest, AnswerResponse, Citation, Question } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -22,7 +22,7 @@ function cite(chunks: { id: string; content: string; source: string; page: numbe
 
 export async function POST(req: Request) {
   try {
-    const user = deviceId(req);
+    const user = await userId(req);
     const body = await readBody<AnswerRequest>(req);
     const answer = String(need(body.answer, "answer"));
     const sb = db();

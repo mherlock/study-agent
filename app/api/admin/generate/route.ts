@@ -24,7 +24,7 @@ export async function POST(req: Request) {
 
 async function handle(req: Request, getBody: () => Promise<Body>) {
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const body = await getBody();
     const sb = db();
     if (body.pastQuestionId) {

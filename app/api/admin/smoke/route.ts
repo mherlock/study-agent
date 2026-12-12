@@ -10,7 +10,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   await connection(); // never prerender
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const origin = new URL(req.url).origin;
     const device = crypto.randomUUID();
     const steps: Record<string, unknown> = {};

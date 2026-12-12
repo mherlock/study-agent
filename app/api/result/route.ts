@@ -1,13 +1,13 @@
 // POST /api/result: store the real exam result and build a retake plan from current mastery.
 import { fail, readBody, need, HttpError } from "@/lib/api";
 import { addDays, today } from "@/lib/logic/plan";
-import { db, deviceId, getCourse } from "@/lib/server";
+import { db, userId, getCourse } from "@/lib/server";
 import { makePlan } from "@/lib/logic/makePlan";
 import type { ExamResult, ResultRequest, ResultResponse } from "@/lib/types";
 
 export async function POST(req: Request) {
   try {
-    const user = deviceId(req);
+    const user = await userId(req);
     const body = await readBody<ResultRequest>(req);
     const score = Number(need(body.score, "score"));
     if (typeof body.passed !== "boolean") throw new HttpError(400, "Missing passed");

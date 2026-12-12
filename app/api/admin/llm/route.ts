@@ -12,7 +12,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   await connection(); // never prerender
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const op = new URL(req.url).searchParams.get("op") ?? "models";
     const t0 = Date.now();
     if (op === "models") return Response.json({ chatModel: chatModel(), embedModel: embedModel(), models: await listModels() });

@@ -11,7 +11,7 @@ export const maxDuration = 120;
 export async function GET(req: Request) {
   await connection(); // never prerender
   try {
-    requireAdmin(req);
+    await requireAdmin(req);
     const courseId = need(new URL(req.url).searchParams.get("courseId"), "courseId");
     const sb = db();
     const started = Date.now();

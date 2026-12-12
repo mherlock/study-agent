@@ -2,8 +2,9 @@
 // /admin: an admin uploads a course: its name, the exam-question material (.parquet) and the
 // "Содржина на предметната програма" text (lecture and exercise titles). "Готово" builds the course
 // (/api/admin/import) and embeds its sources (/api/admin/embed). Existing courses can be deleted.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { adminApi, api, auth } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
 import { parseSyllabus } from "@/lib/ingest/syllabus";
@@ -14,7 +15,7 @@ import { Button, Card, ErrorNote, Page, Spinner } from "@/components/ui";
 const input = "h-11 w-full rounded-xl border border-line2 bg-card px-3 text-[15px] text-ink";
 const small = "cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary";
 
-export default function Admin() {
+export default function Admin({ children }: { children?: ReactNode } = {}) {
   const [who, setWho] = useState<AuthUserInfo | null | undefined>(undefined);
   const check = useCallback(() => api.me().then((r) => setWho(r.user)).catch(() => setWho(null)), []);
   useEffect(() => { check(); }, [check]);
@@ -32,8 +33,10 @@ export default function Admin() {
         <span className="truncate">{who.email}</span>
         <button className={`${small} shrink-0`} onClick={logout}>{mk.auth.logout}</button>
       </div>
+      {children ?? <>
       <h1 className="m-0 text-[26px] font-bold leading-[1.15]">{mk.admin.title}</h1>
       <Panel />
+      </>}
     </div>
     </Page>
     </>
@@ -65,11 +68,14 @@ function Panel() {
               <span className="text-[15px] font-semibold">{c.name}</span>
               <span className="text-[13px] text-muted">{mk.admin.courseStats(c.topics.length, c.pastQuestions, c.chunks)}</span>
             </span>
+            <span className="flex shrink-0 items-center gap-4">
+            <Link href={`/admin/courses/${c.id}`} className={`${small} no-underline`}>{mk.admin.edit}</Link>
             <button className={`${small} shrink-0 text-weak`} onClick={async () => {
               if (!confirm(mk.admin.delConfirm(c.name))) return;
               await adminApi.deleteCourse(c.id).catch((e) => setErr((e as Error).message));
               reload();
             }}>{mk.admin.del}</button>
+            </span>
           </div>
         ))}
       </Card>
@@ -96,7 +102,7 @@ function base64(b: Uint8Array) {
 }
 // Images live in columns like image_1…image_N (or an "images" list) as { bytes }. Each is uploaded,
 // and "<image N>" in the question and its options becomes [[img:URL]], which the student app shows.
-async function readParquet(f: File, onImage: (n: number) => void): Promise<unknown[]> {
+export async function readParquet(f: File, onImage: (n: number) => void): Promise<unknown[]> {
   const [{ parquetReadObjects }, { compressors }] = await Promise.all([import("hyparquet"), import("hyparquet-compressors")]);
   const rows = await parquetReadObjects({ file: await f.arrayBuffer(), compressors, utf8: false }); // utf8:false keeps image bytes binary
   const stamp = Date.now().toString(36);
@@ -131,7 +137,7 @@ async function readParquet(f: File, onImage: (n: number) => void): Promise<unkno
 
 // File picker styled like the design canvas: grey "Избери фајл" button + the chosen file name.
 // The real input stays in the label (visually hidden, still focusable) so keyboard users can use it.
-function FilePick({ accept, name, onPick }: { accept: string; name?: string; onPick: (f: File | null) => void }) {
+export function FilePick({ accept, name, onPick }: { accept: string; name?: string; onPick: (f: File | null) => void }) {
   return (
     <label className="flex min-w-0 cursor-pointer items-center gap-2.5 font-normal">
       <input type="file" accept={accept} onChange={(e) => onPick(e.target.files?.[0] ?? null)} className="peer sr-only" />
@@ -167,7 +173,7 @@ function NewCourse({ onDone }: { onDone: () => void }) {
         throw new Error(mk.admin.badParquet);
       }
       setStatus(mk.admin.building);
-      const r = await adminApi.importCourse({ name: name.trim(), syllabus, rows });
+      const r = await adminApi.importCourse({ name: name.trim(), syllabus, rows, file: parquet!.name, syllabusFile: sylName });
       for (let left = r.chunks; left > 0;) {
         setStatus(mk.admin.embedding(left));
         const e = await adminApi.embed(r.courseId);

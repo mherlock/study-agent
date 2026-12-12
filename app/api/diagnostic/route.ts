@@ -2,15 +2,17 @@
 import { fail, readBody, need } from "@/lib/api";
 import { db, getCourse, shuffle } from "@/lib/server";
 import { toPublic } from "@/lib/questions";
+import { scope } from "@/lib/logic/partials";
 import type { DiagnosticRequest, DiagnosticResponse, Question } from "@/lib/types";
 
 export async function POST(req: Request) {
   try {
     const body = await readBody<DiagnosticRequest>(req);
-    const { topics } = await getCourse(need(body.courseId, "courseId"));
+    const c = await getCourse(need(body.courseId, "courseId"));
+    const { topics, chunkOk } = await scope(c.course, c.topics, body.partial);
     const { data, error } = await db().from("questions").select("*").in("topic_id", topics.map((t) => t.id)).is("past_question_id", null);
     if (error) throw error;
-    const all = shuffle((data ?? []) as Question[]);
+    const all = shuffle(((data ?? []) as Question[]).filter((q) => chunkOk(q.source_chunk_ids[0])));
     const picked: Question[] = [];
     // Per topic: plain MCQs first, then gap-fill MCQs, then the rest; never two from the same
     // source chunk (gap-fill items of one text would give each other away).

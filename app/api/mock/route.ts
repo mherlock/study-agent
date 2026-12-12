@@ -3,6 +3,7 @@
 import { fail, readBody, need } from "@/lib/api";
 import { toPublic } from "@/lib/questions";
 import { db, getCourse, shuffle } from "@/lib/server";
+import { scope } from "@/lib/logic/partials";
 import type { MockRequest, MockResponse, PastQuestion, Question } from "@/lib/types";
 
 const MAX_QUESTIONS = 6;
@@ -10,7 +11,9 @@ const MAX_QUESTIONS = 6;
 export async function POST(req: Request) {
   try {
     const body = await readBody<MockRequest>(req);
-    const { course } = await getCourse(need(body.courseId, "courseId"));
+    const c = await getCourse(need(body.courseId, "courseId"));
+    const { course } = c;
+    const { chunkOk } = await scope(course, c.topics, body.partial); // a колоквиум uses only its lectures
     const sb = db();
     const { data: past, error } = await sb.from("past_questions").select("*").eq("course_id", course.id);
     if (error) throw error;
@@ -19,7 +22,9 @@ export async function POST(req: Request) {
     if (e2) throw e2;
     // One variant per past question, then cover as many topics as possible.
     const byPast = new Map<string, Question>();
-    for (const v of shuffle((vs ?? []) as Question[])) if (!byPast.has(v.past_question_id!)) byPast.set(v.past_question_id!, v);
+    const every = (vs ?? []) as Question[];
+    const mine = every.filter((q) => chunkOk(q.source_chunk_ids[0]));
+    for (const v of shuffle(mine.length ? mine : every)) if (!byPast.has(v.past_question_id!)) byPast.set(v.past_question_id!, v);
     const chosen: Question[] = [];
     const topicsUsed = new Set<string>();
     const pool = shuffle([...byPast.values()]);

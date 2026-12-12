@@ -60,6 +60,10 @@ async function handle(req: Request, getBody: () => Promise<Body>) {
       const { error } = await sb.from("questions").insert(qs);
       if (error) throw error;
     }
+    if (!qs.length) {
+      const { debug } = await import("@/lib/ai/ollama");
+      return Response.json({ inserted: 0, raw: debug.lastRaw.slice(0, 4000) });
+    }
     return Response.json({ inserted: qs.length });
   } catch (e) {
     return fail(e);

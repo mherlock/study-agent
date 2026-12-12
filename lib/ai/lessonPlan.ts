@@ -117,7 +117,12 @@ ${JSON.stringify(plan)}
   ];
 }
 
-export async function lessonPlan(courseId: string, courseName: string, examDate: string, topics: Topic[], mastery: Mastery[]): Promise<LessonPlanResponse> {
+// generate:false only reads the cache: on a miss it returns the code plan with pending:true, and the
+// caller runs a generate:true call in the background (Qwen can take 60-120s+, more than a request should wait).
+export interface LessonPlanOptions { generate?: boolean; timeoutMs?: number; lockWaitMs?: number }
+
+export async function lessonPlan(courseId: string, courseName: string, examDate: string, topics: Topic[], mastery: Mastery[],
+  { generate = true, timeoutMs = 85000, lockWaitMs = 20000 }: LessonPlanOptions = {}): Promise<LessonPlanResponse> {
   const plan = buildPlan({ userId: "", courseId, examDate, kind: "initial", topics, mastery });
   const items = byDate(plan.items);
   const refs = await refsByTopic(courseId);
@@ -128,10 +133,11 @@ export async function lessonPlan(courseId: string, courseName: string, examDate:
   const key = createHash("sha256").update(JSON.stringify([courseId, chatModel(), items.map(([d, its]) => [d, its.map((i) => [i.topic_id, i.minutes, i.activity])])])).digest("hex");
   const { data: cached } = await sb.from("lesson_plans").select("days, model").eq("key", key).maybeSingle();
   if (cached) return { days: cached.days as LessonDay[], source: "ai", model: cached.model as string, cached: true };
+  if (!generate) return { days: code, source: "code", pending: true };
 
   const m = new Map(mastery.map((x) => [x.topic_id, x.score]));
   try {
-    const text = await withLock("qwen", 100, 20000, () => llmChat(prompt(courseName, examDate, code, items, m), 85000));
+    const text = await withLock("qwen", Math.ceil(timeoutMs / 1000) + 20, lockWaitMs, () => llmChat(prompt(courseName, examDate, code, items, m), timeoutMs));
     if (text === null) return { days: code, source: "code", reason: "model busy" };
     const raw = parseDays(text);
     if (!raw.length) throw new Error(`no days in model output: ${text.slice(0, 120)}`);

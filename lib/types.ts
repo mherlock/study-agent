@@ -174,7 +174,7 @@ export interface LessonDay {
   mock: boolean;
 }
 export interface LessonPlanRequest { courseId: UUID; examDate: string }
-export interface LessonPlanResponse { days: LessonDay[]; source: "ai" | "code"; model?: string; cached?: boolean; reason?: string }
+export interface LessonPlanResponse { days: LessonDay[]; source: "ai" | "code"; model?: string; cached?: boolean; pending?: boolean; reason?: string }
 
 // GET /api/course: the demo course with its topics
 export interface CourseResponse { course: Course; topics: Topic[]; pastExams: number; pastYears: number[]; pastQuestions: number }

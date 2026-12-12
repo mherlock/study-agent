@@ -133,12 +133,19 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
   useEffect(() => {
     if (typeof window !== "undefined" && localStorage.getItem(key)) return;
     let live = true;
-    api.lessonPlan({ courseId, examDate }).then((r) => {
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // While the AI plan is written in the background, poll every 10s for up to ~4 minutes.
+    const load = () => api.lessonPlan({ courseId, examDate }).then((r) => {
       if (!live) return;
-      setLp(r);
+      tries++;
+      const waiting = !!r.pending && tries < 24;
+      setLp(waiting ? r : { ...r, pending: false });
       if (r.source === "ai") localStorage.setItem(key, JSON.stringify(r));
+      if (waiting) timer = setTimeout(load, 10000);
     }).catch(() => live && setErr(true));
-    return () => { live = false; };
+    load();
+    return () => { live = false; if (timer) clearTimeout(timer); };
   }, [key, courseId, examDate]);
   if (err) return null;
   const days = lp ? (all ? lp.days : lp.days.slice(0, 3)) : [];
@@ -148,7 +155,10 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
       {!lp && <Spinner label={mk.plan.lessonsLoading} />}
       {lp && (
         <>
-          <div className={`text-xs ${lp.source === "ai" ? "text-primary-ink" : "text-muted"}`}>{lp.source === "ai" ? mk.plan.lessonsAi(lp.model ?? "Qwen") : mk.plan.lessonsCode}</div>
+          <div className={`flex items-center gap-2 text-xs ${lp.source === "ai" ? "text-primary-ink" : "text-muted"}`} role="status">
+            {lp.pending && <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" />}
+            <span>{lp.source === "ai" ? mk.plan.lessonsAi(lp.model ?? "Qwen") : lp.pending ? mk.plan.lessonsPending : mk.plan.lessonsCode}</span>
+          </div>
           {days.map((day) => (
             <div key={day.date} className="flex flex-col gap-1.5 border-t border-line pt-3">
               <div className="flex items-baseline justify-between gap-2">

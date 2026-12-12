@@ -112,6 +112,7 @@ export interface Citation {
   source: string;
   page: number | null;
   quote: string;
+  full?: string; // the whole source passage, shown when the student opens the source
 }
 
 // POST /api/diagnostic

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { AnswerResponse, CourseResponse, CourseSummary, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
+import type { AnswerResponse, CourseResponse, CourseSummary, LessonDay, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
 import { BigHeader, Button, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
 import { GradeCard } from "@/components/QuestionCard";
 
@@ -137,7 +137,6 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
   };
   const [lp, setLp] = useState<LessonPlanResponse | null>(cached);
   const [err, setErr] = useState(false);
-  const [all, setAll] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (typeof window !== "undefined" && localStorage.getItem(key)) return;
@@ -160,7 +159,6 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
   // Only the AI-written plan is shown; until it arrives the card shows a spinner (no code-plan placeholder).
   const ai = lp?.source === "ai" ? lp : null;
   const gaveUp = !!lp && !ai && !lp.pending;
-  const days = ai ? (all ? ai.days : ai.days.slice(0, 3)) : [];
   return (
     <Card className="mt-[18px] flex flex-col gap-3">
       <div className="text-base font-semibold">{mk.plan.lessonsTitle}</div>
@@ -173,29 +171,76 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
           </button>
         </div>
       )}
-      {ai && (
-        <>
-          <div className="text-xs text-primary-ink">{mk.plan.lessonsAi(ai.model ?? "Qwen")}</div>
-          {days.map((day) => (
-            <div key={day.date} className="flex flex-col gap-1.5 border-t border-line pt-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className={`text-sm font-semibold ${day.mock ? "text-weak-ink" : ""}`}>{day.title}</span>
-                <span className="shrink-0 text-xs text-muted">{mk.plan.lessonDay(day.date)} · {mk.plan.minutes(day.minutes)}</span>
-              </div>
-              {[...day.lectures, ...day.exercises].map((l) => <div key={l} className="text-[13px] leading-[1.4] text-ink2">{l}</div>)}
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[1.45] text-ink2">
-                {day.tasks.map((t, k) => <li key={k}>{t}</li>)}
-              </ul>
-            </div>
-          ))}
-          {ai.days.length > 3 && (
-            <button type="button" onClick={() => setAll(!all)} className="cursor-pointer self-start py-1 text-[13px] font-semibold text-primary">
-              {all ? mk.plan.lessonsLess : mk.plan.lessonsMore}
-            </button>
-          )}
-        </>
-      )}
+      {ai && <LessonCalendar days={ai.days} examDate={examDate} />}
     </Card>
+  );
+}
+
+
+// ---------- Lesson calendar: month grid from the Monday before today to the exam; tap a day for its lesson ----------
+const isoAdd = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+const localToday = () => { const t = new Date(); return new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())).toISOString().slice(0, 10); };
+
+function LessonCalendar({ days, examDate }: { days: LessonDay[]; examDate: string }) {
+  const today = localToday();
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const [sel, setSel] = useState<string | null>(byDate.has(today) ? today : null); // highlighted day
+  const [open, setOpen] = useState(false); // popup
+  const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = Monday
+  const start = isoAdd(today, -dow);
+  const cells: string[] = [];
+  for (let c = start; c <= examDate || cells.length % 7 !== 0; c = isoAdd(c, 1)) cells.push(c);
+  const day = sel ? byDate.get(sel) : undefined;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted">
+        {mk.plan.weekdays.map((w) => <div key={w}>{w}</div>)}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((c) => {
+          const past = c < today, exam = c === examDate, lesson = byDate.get(c), after = c > examDate;
+          const selected = c === sel;
+          const base = "relative flex h-11 flex-col items-center justify-center rounded-lg text-sm";
+          const look = selected ? "bg-primary text-white" : exam ? "bg-[#16191D] text-white" : past || after ? "text-line2" : "text-ink";
+          const ring = c === today && !selected ? "ring-2 ring-inset ring-primary" : "";
+          const clickable = !past && !after && (lesson || exam);
+          return (
+            <button key={c} type="button" disabled={!clickable} onClick={() => { setSel(c); setOpen(true); }} aria-label={mk.plan.lessonDay(c)}
+              className={`${base} ${look} ${ring} ${clickable ? "cursor-pointer" : "cursor-default"}`}>
+              {Number(c.slice(8))}
+              {lesson && !past && <span className={`absolute bottom-1.5 h-1.5 w-1.5 rounded-full ${selected ? "bg-white" : lesson.mock ? "bg-weak" : "bg-primary"}`} />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex gap-4 text-[11px] text-muted">
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" />{mk.plan.legendLesson}</span>
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-weak" />{mk.plan.legendMock}</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#16191D]" />{mk.plan.legendExam}</span>
+      </div>
+      {sel && open && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label={day?.title ?? mk.plan.legendExam} onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[80dvh] w-full max-w-[430px] flex-col gap-2 overflow-y-auto rounded-t-2xl bg-card px-5 pb-8 pt-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className={`text-base font-semibold ${day?.mock ? "text-weak-ink" : ""}`}>{day?.title ?? mk.plan.legendExam}</span>
+                <span className="text-xs text-muted">{mk.plan.lessonDay(sel)}{day ? ` · ${mk.plan.minutes(day.minutes)}` : ""}</span>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label={mk.plan.close} className="-mr-2 cursor-pointer px-2 text-xl leading-none text-muted">×</button>
+            </div>
+            {day && (
+              <>
+                {[...day.lectures, ...day.exercises].map((l) => <div key={l} className="text-[13px] leading-[1.4] text-ink2">{l}</div>)}
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[1.45] text-ink2">
+                  {day.tasks.map((t, j) => <li key={j}>{t}</li>)}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -252,18 +297,6 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
               </button>
             );
           })}
-          <div className="flex gap-1.5 pt-1">
-            {days.slice(0, 7).map(([date, items], k) => {
-              const mock = items.some((x) => x.activity === "mock");
-              const style = k === 0 ? "bg-primary text-white" : mock ? "bg-weak-soft text-[#7A330A]" : "bg-ground text-ink2";
-              return (
-                <div key={date} className={`flex flex-1 flex-col items-center gap-px rounded-[10px] py-1.5 ${style}`}>
-                  <span className="text-[11px]">{mk.dow(date)}</span>
-                  <span className="text-sm font-semibold">{Number(date.slice(8))}</span>
-                </div>
-              );
-            })}
-          </div>
           <div className="text-xs text-muted">{mk.plan.mockEvery}</div>
         </Card>
       )}

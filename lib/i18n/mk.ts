@@ -63,8 +63,11 @@ export const mk = {
     lessonsPending: "AI ги пишува лекциите… (1–3 минути, само првиот пат)",
     lessonsFailed: "AI не стигна да ги напише лекциите.",
     lessonsRetry: "Обиди се повторно",
-    lessonsMore: "Прикажи ги сите денови",
-    lessonsLess: "Прикажи помалку",
+    weekdays: ["пон", "вто", "сре", "чет", "пет", "саб", "нед"],
+    legendLesson: "Лекција",
+    legendMock: "Пробен испит",
+    legendExam: "Испит",
+    close: "Затвори",
     lessonDay: (iso: string) => `${DAYS[d(iso).getUTCDay()]}, ${d(iso).getUTCDate()} ${MONTHS[d(iso).getUTCMonth()]}`,
   },
   practice: {

@@ -5,11 +5,17 @@ import { currentUser } from "@/lib/auth";
 import type { Course, Topic, UUID } from "@/lib/types";
 
 // Who is asking: the signed-in account. Every student route needs one (no guest mode).
+// Exception: /api/admin/smoke sends ADMIN_TOKEN plus a throwaway x-device-id to run the demo path.
 export async function userId(req: Request): Promise<UUID> {
   const user = await currentUser(req);
-  if (!user) throw new HttpError(401, "Sign in required");
-  return user.id;
+  if (user) return user.id;
+  const token = process.env.ADMIN_TOKEN;
+  const device = req.headers.get("x-device-id") ?? "";
+  if (token && req.headers.get("x-admin-token") === token && UUID_RE.test(device)) return device.toLowerCase();
+  throw new HttpError(401, "Sign in required");
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const db = () => admin();
 

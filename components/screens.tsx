@@ -204,7 +204,7 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
   const [answer, setAnswer] = useState("");
   const [res, setRes] = useState<AnswerResponse | null>(null);
   const [busy, setBusy] = useState(false);
-  const [disputed, setDisputed] = useState(false);
+  const [details, setDetails] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => { api.practice({ topicId: topic.id, n: 8 }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [topic.id]);
   const q = qs?.[i];
@@ -216,7 +216,7 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
   }
   function next() {
     if (!qs || i === qs.length - 1) return onBack();
-    setI(i + 1); setAnswer(""); setRes(null); setDisputed(false);
+    setI(i + 1); setAnswer(""); setRes(null); setDetails(false);
   }
   return (
     <>
@@ -248,7 +248,7 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
             </>
           )}
           {busy && q.type === "mcq" && <Spinner label={mk.grading} />}
-          {res && <GradeCard res={res} short={q.type === "short" && !!res.rubric} />}
+          {res && <GradeCard res={res} details={details} />}
           {res && (
             <div className="flex items-center justify-between text-[13px] text-muted">
               <span>{mk.practice.masteryOf(topic.name)}</span>
@@ -259,8 +259,8 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
       )}
       <Grow />
       {res && (
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <Button variant="secondary" className="text-[15px]" disabled={disputed} onClick={() => setDisputed(true)}>{disputed ? mk.practice.disputed : mk.practice.dispute}</Button>
+        <div className={`mt-4 grid gap-2.5 ${res.rubric ? "grid-cols-2" : "grid-cols-1"}`}>
+          {res.rubric && <Button variant="secondary" className="text-[15px]" onClick={() => setDetails(!details)}>{details ? mk.practice.hideCheck : mk.practice.check}</Button>}
           <Button className="text-[15px]" onClick={next}>{qs && i === qs.length - 1 ? mk.practice.done : mk.practice.next}</Button>
         </div>
       )}
@@ -290,6 +290,7 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
   const [cur, setCur] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, AnswerResponse> | null>(null);
+  const [details, setDetails] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => { api.mock({ courseId: data.course.id }).then((r) => setExam(r.exam)).catch(() => setErr(mk.errors.generic)); }, [data.course.id]);
@@ -364,7 +365,10 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
                   <div className="pb-1 text-xs font-semibold text-muted">{mk.mock.solution}</div>{answers[q.id]}
                 </div>
               )}
-              <GradeCard res={results[q.id]} short points={q.points} />
+              <GradeCard res={results[q.id]} points={q.points} details={!!details[q.id]} />
+              {results[q.id].rubric && (
+                <Button variant="secondary" className="text-[15px]" onClick={() => setDetails({ ...details, [q.id]: !details[q.id] })}>{details[q.id] ? mk.practice.hideCheck : mk.practice.check}</Button>
+              )}
             </>
           ) : (
             <label className="flex grow flex-col gap-1.5 text-sm font-semibold">{mk.mock.solution}

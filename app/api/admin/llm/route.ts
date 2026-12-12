@@ -1,11 +1,11 @@
 // GET /api/admin/llm?token=…&op=models|chat|embed|lesson (lesson: &examDate=, zero mastery on every topic): checks the LiteLLM connection from the server
 // (the dev sandbox cannot reach the proxy). chat/embed send one tiny request, under the lock.
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { fail } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin";
 import { chatModel, embedModel, listModels, llmChat, llmEmbed, withLock } from "@/lib/ai/litellm";
 import { lessonPlan } from "@/lib/ai/lessonPlan";
-import { getCourse } from "@/lib/server";
+import { db, getCourse } from "@/lib/server";
 
 export const maxDuration = 120;
 
@@ -20,6 +20,16 @@ export async function GET(req: Request) {
       const { course, topics } = await getCourse();
       const examDate = new URL(req.url).searchParams.get("examDate") ?? new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
       const mastery = topics.map((t) => ({ user_id: "", topic_id: t.id, score: 0 }));
+      if (new URL(req.url).searchParams.get("async") === "1") {
+        // Runs after the response (fetch tools time out at 60s); the outcome lands in lesson_plans
+        // under key "debug:last" (model column = source + reason + ms).
+        after(async () => {
+          const r = await lessonPlan(course.id, course.name, examDate, topics, mastery);
+          await db().from("lesson_plans").upsert({ key: "debug:last", course_id: course.id, days: r.days,
+            model: `${r.source} ${r.model ?? ""} ${r.reason ?? ""} ${Date.now() - t0}ms`.slice(0, 300) });
+        });
+        return Response.json({ started: true });
+      }
       const r = await lessonPlan(course.id, course.name, examDate, topics, mastery);
       return Response.json({ ...r, ms: Date.now() - t0 });
     }

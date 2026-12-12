@@ -30,13 +30,18 @@ export function Start({ data, courses, onPick, onStart }: {
   const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
   const n = data.topics.length * 2;
   return (
-    <>
-      <div className="flex flex-col gap-2">
+    // lg: hero on the left, a 480px form card on the right.
+    <div className="flex grow flex-col lg:grid lg:min-h-[600px] lg:grid-cols-[minmax(0,1fr)_480px] lg:items-center lg:gap-16">
+      <div className="flex flex-col gap-2 lg:gap-[18px]">
         <div className="text-[13px] font-semibold uppercase tracking-[0.06em] text-primary">{mk.appName}</div>
-        <h1 className="m-0 text-[30px] font-bold leading-[1.15]">{mk.course.headline}</h1>
-        <p className="m-0 text-[15px] leading-[1.45] text-muted">{mk.course.intro}</p>
+        <h1 className="m-0 text-[30px] font-bold leading-[1.15] lg:max-w-[560px] lg:text-[48px] lg:leading-[1.08]">{mk.course.headline}</h1>
+        <p className="m-0 text-[15px] leading-[1.45] text-muted lg:max-w-[520px] lg:text-lg lg:leading-normal">{mk.course.intro}</p>
+        <ol className="m-0 mt-2 hidden list-none flex-col gap-2.5 p-0 text-[15px] text-ink2 lg:flex">
+          {mk.course.steps.map((t, k) => <li key={t}><b className="text-primary">{k + 1}.</b> {t}</li>)}
+        </ol>
       </div>
-      <div className="mt-6 flex flex-col gap-2.5">
+      <div className="flex grow flex-col lg:grow-0 lg:gap-5 lg:rounded-2xl lg:border lg:border-line lg:bg-card lg:p-6">
+      <div className="mt-6 flex flex-col gap-2.5 lg:mt-0">
         <div className="text-sm font-semibold">{mk.course.pick}</div>
         {(courses?.length ? courses : [{ id: data.course.id, name: data.course.name, topics: data.topics.length, pastQuestions: data.pastQuestions, exam_date: data.course.exam_date }]).map((c) => {
           const on = c.id === data.course.id;
@@ -52,7 +57,7 @@ export function Start({ data, courses, onPick, onStart }: {
           );
         })}
       </div>
-      <div className="mt-6 grid grid-cols-2 gap-3">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:mt-0">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.course.examDate}
           <input type="date" min={addDays(todayIso(), 1)} value={date} onChange={(e) => setDate(e.target.value)}
             className="h-12 w-full rounded-xl border border-line2 bg-card px-3 text-[15px] font-medium text-ink" />
@@ -66,11 +71,12 @@ export function Start({ data, courses, onPick, onStart }: {
         </div>
       </div>
       <Grow />
-      <div className="mt-6 flex flex-col gap-2.5">
+      <div className="mt-6 flex flex-col gap-2.5 lg:mt-0">
         <Button disabled={!date} onClick={() => onStart(date)}>{mk.course.start}</Button>
         <div className="text-center text-[13px] text-muted">{mk.course.note(n)}</div>
       </div>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -107,9 +113,9 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
       </div>
       <div className="mt-5 flex flex-col gap-3">
         <div className="flex gap-2"><Chip tone="blue">{topic}</Chip><Chip>{mk.formats[q.format]}</Chip></div>
-        <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]"><Rich text={q.prompt} /></h1>
+        <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3] lg:text-[28px]"><Rich text={q.prompt} /></h1>
       </div>
-      <div className="mt-5 flex flex-col gap-2.5">
+      <div className={`mt-5 flex flex-col gap-2.5 ${q.type === "mcq" ? "lg:grid lg:grid-cols-2 lg:gap-3" : ""}`}>
         {q.type === "mcq" ? q.options!.map((o, k) => (
           <Option key={o} letter={LETTERS[k]} text={o} selected={picked === o} onClick={() => setPicked(o)} disabled={busy} />
         )) : (
@@ -118,10 +124,12 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
         )}
       </div>
       <Grow />
-      <p className="mb-3 mt-6 text-center text-[13px] leading-[1.45] text-muted">{mk.diagnostic.dontKnowNote}</p>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button variant="secondary" disabled={busy} onClick={() => answer(mk.diagnostic.dontKnow)}>{mk.diagnostic.dontKnow}</Button>
-        <Button disabled={busy || !picked.trim()} onClick={() => answer(picked)}>{busy ? "…" : mk.diagnostic.next}</Button>
+      <div className="lg:mt-8 lg:flex lg:items-center lg:gap-3">
+        <p className="mb-3 mt-6 text-center text-[13px] leading-[1.45] text-muted lg:m-0 lg:grow lg:text-left">{mk.diagnostic.dontKnowNote}</p>
+        <div className="grid grid-cols-2 gap-2.5 lg:flex lg:shrink-0">
+          <Button variant="secondary" className="lg:w-40" disabled={busy} onClick={() => answer(mk.diagnostic.dontKnow)}>{mk.diagnostic.dontKnow}</Button>
+          <Button className="lg:w-40" disabled={busy || !picked.trim()} onClick={() => answer(picked)}>{busy ? "…" : mk.diagnostic.next}</Button>
+        </div>
       </div>
     </>
   );
@@ -203,7 +211,7 @@ function LessonCalendar({ days, examDate, done, current }: { days: LessonDay[]; 
         {cells.map((c) => {
           const past = c < today, exam = c === examDate, lesson = byDate.get(c), after = c > examDate;
           const selected = c === sel, finished = done.has(c);
-          const base = "relative flex h-11 flex-col items-center justify-center rounded-lg text-sm";
+          const base = "relative flex h-11 lg:h-16 lg:text-base flex-col items-center justify-center rounded-lg text-sm";
           const look = selected ? "bg-primary text-white" : exam ? "bg-[#16191D] text-white" : finished ? "bg-[#E6EAFB] text-[#1F3599]" : past || after ? "text-line2" : "text-ink";
           const ring = c === cur && !selected ? "ring-2 ring-inset ring-primary" : "";
           const clickable = !after && (lesson || exam) && (!past || finished);
@@ -222,16 +230,17 @@ function LessonCalendar({ days, examDate, done, current }: { days: LessonDay[]; 
         <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-weak" />{mk.plan.legendMock}</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#16191D]" />{mk.plan.legendExam}</span>
       </div>
-      {sel && open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={day?.title ?? mk.plan.legendExam} onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[80dvh] w-full max-w-[430px] flex-col gap-2 overflow-y-auto rounded-t-2xl bg-card px-5 pb-8 pt-4">
+      {/* Phones: a bottom sheet after a tap. lg: always shown inline under the calendar, no popup. */}
+      {sel && (
+        <div className={`${open ? "fixed inset-0 z-50 flex" : "hidden"} items-end justify-center bg-black/30 lg:static lg:z-auto lg:flex lg:bg-transparent`} onClick={() => setOpen(false)}>
+          <div role={open ? "dialog" : undefined} aria-modal={open || undefined} aria-label={day?.title ?? mk.plan.legendExam} onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[80dvh] w-full max-w-[430px] flex-col gap-2 overflow-y-auto rounded-t-2xl bg-card px-5 pb-8 pt-4 lg:max-h-none lg:max-w-none lg:rounded-xl lg:bg-[#F8F7F3] lg:p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col gap-0.5">
                 <span className={`text-base font-semibold ${day?.mock ? "text-weak-ink" : ""}`}>{day?.title ?? mk.plan.legendExam}</span>
                 <span className="text-xs text-muted">{mk.plan.lessonDay(sel)}{day ? ` · ${mk.plan.minutes(day.minutes)}` : ""}</span>
               </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label={mk.plan.close} className="-mr-2 cursor-pointer px-2 text-xl leading-none text-muted">×</button>
+              <button type="button" onClick={() => setOpen(false)} aria-label={mk.plan.close} className="-mr-2 cursor-pointer px-2 lg:hidden text-xl leading-none text-muted">×</button>
             </div>
             {day && (
               <>
@@ -269,10 +278,19 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
   const total = today ? today[1].reduce((s, it) => s + it.minutes, 0) : 0;
   const rows = [...res.mastery].sort((a, b) => (weight.get(b.topic_id) ?? 0) - (weight.get(a.topic_id) ?? 0));
   const firstTopic = today?.[1].find((it) => it.activity !== "mock");
+  const startNow = () => (firstTopic ? onStartToday(data.topics.find((x) => x.id === firstTopic.topic_id) ?? null, today[0]) : onMock());
+  const startLabel = lastDone ? mk.plan.startNext : mk.plan.start;
+  // Phones: one column (topics, banner, today, calendar, buttons; the order-* classes).
+  // lg: today + topics + buttons on the left (5/12), the big calendar on the right (7/12).
   return (
     <>
-      <BigHeader eyebrow={data.course.name} title={mk.plan.title} num={daysLeft(examDate)} numLabel={mk.plan.daysTo(daysLeft(examDate), examDate)} />
-      <Card className="mt-[18px] flex flex-col gap-2.5">
+      <div className="lg:flex lg:items-end lg:gap-8">
+        <div className="lg:grow"><BigHeader eyebrow={data.course.name} title={mk.plan.title} num={daysLeft(examDate)} numLabel={mk.plan.daysTo(daysLeft(examDate), examDate)} /></div>
+        <div className="hidden shrink-0 lg:block lg:w-[300px]"><Button onClick={startNow}>{startLabel}</Button></div>
+      </div>
+      <div className="flex grow flex-col lg:grid lg:grow-0 lg:grid-cols-12 lg:items-start lg:gap-x-6">
+      <div className="contents lg:col-span-5 lg:flex lg:flex-col">
+      <Card className="order-1 mt-[18px] flex flex-col gap-2.5 lg:order-3">
         <div className="flex justify-between text-xs font-semibold text-muted"><span>{mk.plan.header}</span><span>{mk.plan.mastery}</span></div>
         {rows.map((m) => {
           const isHot = hot.has(m.topic_id);
@@ -291,13 +309,13 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
         <div className="text-xs text-muted">{mk.plan.legend}</div>
       </Card>
       {lastDone && (
-        <div className="mt-[18px] flex items-center gap-2.5 rounded-2xl bg-[#E6EAFB] px-4 py-3 text-sm font-medium text-[#1F3599]">
+        <div className="order-2 mt-[18px] flex items-center gap-2.5 rounded-2xl bg-[#E6EAFB] lg:order-1 px-4 py-3 text-sm font-medium text-[#1F3599]">
           <span aria-hidden className="text-base">✓</span>
           <span>{mk.plan.dayDone(lastDone.day, lastDone.answered, lastDone.questions, lastDone.gain)}</span>
         </div>
       )}
       {today && (
-        <Card className="mt-[18px] flex flex-col gap-2.5">
+        <Card className="order-3 mt-[18px] flex flex-col gap-2.5 lg:order-2">
           <div className="flex items-baseline justify-between">
             <div className="text-base font-semibold">{lastDone ? mk.plan.next(today[0]) : mk.plan.today(today[0])}</div>
             <div className="text-[13px] text-muted">{mk.plan.minutes(total)}</div>
@@ -319,15 +337,19 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
           <div className="text-xs text-muted">{mk.plan.mockEvery}</div>
         </Card>
       )}
-      <LessonPlanCard courseId={data.course.id} examDate={examDate} done={done} current={today?.[0]} signature={res.mastery.map((m) => `${m.topic_id}:${Math.round(m.score * 100)}`).join(",")} />
-      <Grow />
-      <div className="mt-[18px] flex flex-col gap-2.5">
-        <Button onClick={() => (firstTopic ? onStartToday(data.topics.find((x) => x.id === firstTopic.topic_id) ?? null, today[0]) : onMock())}>{lastDone ? mk.plan.startNext : mk.plan.start}</Button>
+      <div className="order-5 grow lg:hidden" />
+      <div className="order-6 mt-[18px] flex flex-col gap-2.5 lg:order-4">
+        <div className="lg:hidden"><Button onClick={startNow}>{startLabel}</Button></div>
         <div className="grid grid-cols-2 gap-2.5">
           <Button variant="secondary" className="text-[15px]" onClick={onMock}>{mk.plan.mock}</Button>
           <Button variant="secondary" className="text-[15px]" onClick={onReport}>{mk.plan.report}</Button>
         </div>
         <button onClick={onRestart} className="cursor-pointer py-1 text-[13px] text-muted underline">{mk.course.restart}</button>
+      </div>
+      </div>
+      <div className="order-4 lg:order-none lg:col-span-7">
+        <LessonPlanCard courseId={data.course.id} examDate={examDate} done={done} current={today?.[0]} signature={res.mastery.map((m) => `${m.topic_id}:${Math.round(m.score * 100)}`).join(",")} />
+      </div>
       </div>
     </>
   );
@@ -374,11 +396,14 @@ export function Practice({ topic, onBack, onFinish }: { topic: Topic; onBack: ()
           {qs.map((_, k) => <div key={k} className={`h-1.5 rounded-[3px] ${k < i ? "bg-primary" : k === i ? "bg-[#8FA0E6]" : "bg-[#DDDACF]"}`} />)}
         </div>
       )}
+      {/* lg: question + answer + buttons on the left, the grade card on the right (shown twice: once per layout). */}
+      <div className="flex grow flex-col lg:mt-2 lg:grid lg:grow-0 lg:grid-cols-2 lg:items-start lg:gap-8">
+      <div className="flex grow flex-col">
       {q && (
         <div className="mt-4 flex flex-col gap-4">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2"><Chip tone="blue">{topic.name}</Chip><Chip>{mk.formats[q.format]}</Chip></div>
-            <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]"><Rich text={q.prompt} /></h1>
+            <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3] lg:text-[26px]"><Rich text={q.prompt} /></h1>
           </div>
           {q.type === "mcq" ? (
             <div className="flex flex-col gap-2.5">
@@ -401,7 +426,7 @@ export function Practice({ topic, onBack, onFinish }: { topic: Topic; onBack: ()
             </>
           )}
           {busy && q.type === "mcq" && <Spinner label={mk.grading} />}
-          {res && <GradeCard res={res} details={details} />}
+          {res && <div className="lg:hidden"><GradeCard res={res} details={details} /></div>}
           {res && (
             <div className="flex items-center justify-between text-[13px] text-muted">
               <span>{mk.practice.masteryOf(topic.name)}</span>
@@ -423,6 +448,9 @@ export function Practice({ topic, onBack, onFinish }: { topic: Topic; onBack: ()
           <Button className="text-[15px]" onClick={next}>{qs && i === qs.length - 1 ? mk.practice.done : mk.practice.next}</Button>
         </div>
       )}
+      </div>
+      {res && <div className="mt-4 hidden lg:block"><GradeCard res={res} details={details} /></div>}
+      </div>
     </>
   );
 }
@@ -475,9 +503,12 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
   const q = exam?.questions[cur];
   const total = exam && results ? Math.round(exam.questions.reduce((s, x) => s + x.points * (results[x.id]?.score ?? 0), 0)) : null;
   const topicName = (id: string) => data.topics.find((t) => t.id === id)?.name ?? "";
+  // lg: a 300px rail (title, timer, task numbers, buttons) and the question on the right.
+  // Phones: one column; order-* puts the question between the task numbers and the buttons.
   return (
-    <>
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex grow flex-col lg:grid lg:grow-0 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <div className="contents lg:sticky lg:top-8 lg:flex lg:flex-col lg:rounded-2xl lg:border lg:border-line lg:bg-card lg:px-5 lg:pb-5 lg:pt-3">
+      <div className="flex items-center justify-between gap-3 lg:flex-wrap">
         <div className="flex items-center gap-1">
           <button onClick={onBack} aria-label={mk.backToPlan} className="-ml-2.5 flex h-11 w-9 cursor-pointer items-center justify-center text-ink">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
@@ -507,14 +538,24 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
           })}
         </div>
       )}
+      {busy && <div className="order-3 lg:order-none"><Spinner label={mk.grading} /></div>}
+      {exam && exam.questions.length > 0 && (
+        <div className="order-3 mt-4 grid grid-cols-2 gap-2.5 lg:order-none lg:grid-cols-1">
+          <Button variant="secondary" className="text-[15px]" onClick={() => setCur((cur + 1) % exam.questions.length)}>{mk.mock.nextTask}</Button>
+          {results
+            ? <Button className="text-[15px]" onClick={onReport}>{mk.plan.report}</Button>
+            : <Button className="text-[15px]" disabled={busy} onClick={submit}>{mk.mock.submit}</Button>}
+        </div>
+      )}
+      </div>
       {q && (
-        <div className="mt-4 flex grow flex-col gap-4">
+        <div className="order-2 mt-4 flex grow flex-col gap-4 lg:order-none lg:mt-0">
           <Card className="flex flex-col gap-3 p-4">
             <div className="flex items-center justify-between text-[13px]">
               <span className="font-semibold">{mk.mock.task(cur + 1)} · {topicName(q.topic_id)}</span>
               <span className="text-muted">{mk.mock.points(q.points)}</span>
             </div>
-            <div className="whitespace-pre-line text-base leading-[1.45]"><Rich text={q.prompt} /></div>
+            <div className="whitespace-pre-line text-base leading-[1.45] lg:text-[19px]"><Rich text={q.prompt} /></div>
             {q.based_on_year && <div className="self-start rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs text-primary-ink">{mk.mock.similar(q.based_on_year)}</div>}
           </Card>
           {results ? (
@@ -532,21 +573,12 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
           ) : (
             <label className="flex grow flex-col gap-1.5 text-sm font-semibold">{mk.mock.solution}
               <textarea value={answers[q.id] ?? ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} disabled={busy}
-                className="min-h-40 grow resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] font-normal leading-normal text-ink" />
+                className="min-h-40 grow resize-none rounded-[14px] lg:min-h-[320px] border border-line2 bg-card px-3.5 py-3 text-[15px] font-normal leading-normal text-ink" />
             </label>
           )}
         </div>
       )}
-      {busy && <Spinner label={mk.grading} />}
-      {exam && exam.questions.length > 0 && (
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <Button variant="secondary" className="text-[15px]" onClick={() => setCur((cur + 1) % exam.questions.length)}>{mk.mock.nextTask}</Button>
-          {results
-            ? <Button className="text-[15px]" onClick={onReport}>{mk.plan.report}</Button>
-            : <Button className="text-[15px]" disabled={busy} onClick={submit}>{mk.mock.submit}</Button>}
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 

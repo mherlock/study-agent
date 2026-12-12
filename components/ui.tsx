@@ -2,6 +2,18 @@
 // Building blocks matching the approved design canvas (390px phone screens).
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+// Page width. Phones: the 390px design, up to 640px on tablets. At lg (1024px+):
+// wide = up to 1200px for two-column screens, test = one 760px column, card = a centred 560px card.
+export function Page({ size = "phone", children }: { size?: "phone" | "wide" | "test" | "card"; children: ReactNode }) {
+  const lg = {
+    phone: "",
+    wide: "lg:max-w-[1200px] lg:px-10 lg:pb-12 lg:pt-8",
+    test: "lg:max-w-[840px] lg:px-10 lg:pb-12 lg:pt-8",
+    card: "lg:my-10 lg:max-w-[560px] lg:grow-0 lg:rounded-2xl lg:border lg:border-line lg:bg-card lg:px-8 lg:py-8",
+  }[size];
+  return <div className={`mx-auto flex w-full max-w-[430px] grow flex-col px-5 pb-7 pt-12 md:max-w-[640px] ${lg}`}>{children}</div>;
+}
+
 type Variant = "primary" | "secondary" | "dark";
 export function Button({ variant = "primary", className = "", ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   const v = {

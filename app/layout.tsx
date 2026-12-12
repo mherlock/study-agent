@@ -12,7 +12,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="mk" className={`${golos.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-7 pt-12">{children}</main>
+        <main className="flex min-h-dvh flex-col">{children}</main>
       </body>
     </html>
   );

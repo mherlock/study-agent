@@ -70,7 +70,7 @@ export function AccountBar({ user, onSwitch, onLogout }: {
 }) {
   const link = "cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary";
   return (
-    <div className="-mt-8 mb-4 flex items-center justify-between gap-3 text-[13px] text-muted">
+    <div className="-mt-8 mb-4 flex items-center justify-between gap-3 text-[13px] text-muted lg:hidden">
       <span className="truncate">{user.email}</span>
       <span className="flex shrink-0 items-center gap-3">
         {user.role === "admin" && <Link href="/admin" className={`${link} no-underline`}>{mk.auth.adminLink}</Link>}
@@ -78,5 +78,39 @@ export function AccountBar({ user, onSwitch, onLogout }: {
         <button onClick={onLogout} className={link}>{mk.auth.logout}</button>
       </span>
     </div>
+  );
+}
+
+export interface Tab { label: string; active: boolean; onClick: () => void }
+
+// Desktop (lg+) top bar: wordmark + course, tabs, account links. Phones use AccountBar instead.
+export function AppHeader({ email, isAdmin, course, tabs, onSwitch, onLogout }: {
+  email: string; isAdmin?: boolean; course?: string; tabs?: Tab[]; onSwitch?: () => void; onLogout: () => void;
+}) {
+  const link = "cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-primary no-underline";
+  return (
+    <header className="hidden h-16 shrink-0 items-center gap-7 border-b border-line bg-card px-10 lg:flex">
+      <span className="flex min-w-0 items-center gap-3.5">
+        <span className="shrink-0 text-[15px] font-bold uppercase tracking-[0.04em] text-primary">{mk.appName}</span>
+        {course && <span className="max-w-[260px] truncate text-[13px] text-muted">{course}</span>}
+      </span>
+      {tabs && (
+        <nav className="flex h-16 gap-7">
+          {tabs.map((t) => (
+            <button key={t.label} type="button" onClick={t.onClick} aria-current={t.active ? "page" : undefined}
+              className={`flex h-16 cursor-pointer items-center border-0 border-b-2 bg-transparent px-0 text-sm font-semibold ${t.active ? "border-primary text-primary" : "border-transparent text-ink2 hover:text-ink"}`}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
+      <span className="grow" />
+      <span className="flex shrink-0 items-center gap-4 text-[13px] text-muted">
+        <span className="max-w-[240px] truncate">{email}</span>
+        {isAdmin && <Link href="/admin" className={link}>{mk.auth.adminLink}</Link>}
+        {onSwitch && <button onClick={onSwitch} className={link}>{mk.auth.switchCourse}</button>}
+        <button onClick={onLogout} className={link}>{mk.auth.logout}</button>
+      </span>
+    </header>
   );
 }

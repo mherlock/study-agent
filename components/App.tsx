@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import { api, auth } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
 import type { AuthUserInfo, CourseResponse, CourseSummary, PlanResponse, Topic } from "@/lib/types";
-import { ErrorNote, Spinner } from "@/components/ui";
-import { AccountBar, Login } from "@/components/Auth";
+import { ErrorNote, Page, Spinner } from "@/components/ui";
+import { AccountBar, AppHeader, Login, type Tab } from "@/components/Auth";
 import { Diagnostic, Mock, PlanView, Practice, Report, Retake, Start } from "@/components/screens";
 
 type Home = { name: "plan" } | { name: "retake" };
@@ -44,8 +44,8 @@ export default function App() {
     setWho(null);
   };
 
-  if (who === undefined || (who && who.role === "admin")) return <><ToAdmin on={!!who} /><Spinner label={mk.loading} /></>;
-  if (who === null) return <Login onDone={signedIn} />;
+  if (who === undefined || (who && who.role === "admin")) return <Page><ToAdmin on={!!who} /><Spinner label={mk.loading} /></Page>;
+  if (who === null) return <Page size="card"><Login onDone={signedIn} /></Page>;
   return <Student key={who.id} user={who} onLogout={logout} />;
 }
 
@@ -111,11 +111,12 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
 
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
-  const bar = <AccountBar user={user} onLogout={onLogout}
-    onSwitch={courses.length > 1 && screen.name !== "start" ? () => setScreen({ name: "start" }) : undefined} />;
-  if (err) return <>{bar}<ErrorNote text={err} /></>;
-  if (!data || busy) return <Spinner label={busy ? mk.diagnostic.making : mk.loading} />;
-  const show = (el: React.ReactNode) => <>{["start", "plan", "retake"].includes(screen.name) && bar}{el}</>;
+  const onSwitch = courses.length > 1 && screen.name !== "start" ? () => setScreen({ name: "start" }) : undefined;
+  const bar = <AccountBar user={user} onLogout={onLogout} onSwitch={onSwitch} />;
+  const header = (tabs?: Tab[]) => <AppHeader email={user.email} isAdmin={user.role === "admin"} course={data?.course.name}
+    tabs={tabs} onSwitch={onSwitch} onLogout={onLogout} />;
+  if (err) return <>{header()}<Page>{bar}<ErrorNote text={err} /></Page></>;
+  if (!data || busy) return <>{header()}<Page><Spinner label={busy ? mk.diagnostic.making : mk.loading} /></Page></>;
   const home: Home = saved?.retake ? { name: "retake" } : { name: "plan" };
   const goHome = () => {
     // Coming back from practice or a mock: refresh the plan so mastery changes show.
@@ -129,7 +130,25 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
   };
   const restart = () => { save(null); setScreen({ name: "start" }); };
 
-  return show(view());
+  // Desktop tabs once there is a plan. Вежбање opens the first planned topic (no day: it doesn't finish a session).
+  const planTopic = () => {
+    const p = saved?.retake?.plan ?? saved?.plan;
+    const it = p?.plan.items.find((x) => x.activity !== "mock");
+    return data?.topics.find((t) => t.id === it?.topic_id) ?? data?.topics[0] ?? null;
+  };
+  const tabs: Tab[] | undefined = saved?.plan && !["start", "diagnostic"].includes(screen.name) ? [
+    { label: mk.nav.plan, active: screen.name === "plan" || screen.name === "retake", onClick: () => (screen.name === "plan" || screen.name === "retake" ? null : goHome()) },
+    { label: mk.nav.practice, active: screen.name === "practice", onClick: () => practice(planTopic()) },
+    { label: mk.nav.mock, active: screen.name === "mock", onClick: () => setScreen({ name: "mock" }) },
+    { label: mk.nav.report, active: screen.name === "report", onClick: () => setScreen({ name: "report" }) },
+  ] : undefined;
+  const size = ({ start: "wide", diagnostic: "test", plan: "wide", practice: "wide", mock: "wide", retake: "card", report: "card" } as const)[screen.name];
+  return (
+    <>
+      {header(tabs)}
+      <Page size={size}>{["start", "plan", "retake"].includes(screen.name) && bar}{view()}</Page>
+    </>
+  );
   function view() {
   if (!data) return null;
   switch (screen.name) {

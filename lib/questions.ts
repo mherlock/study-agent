@@ -1,8 +1,20 @@
-import type { PublicQuestion, Question } from "@/lib/types";
+import type { AnswerFormat, PublicQuestion, Question } from "@/lib/types";
 
 // Strips answer, rubric and mock metadata before a question goes to the browser.
 export function toPublic(q: Question): PublicQuestion {
-  return { id: q.id, topic_id: q.topic_id, type: q.type, prompt: q.prompt, options: q.options, source_chunk_ids: q.source_chunk_ids };
+  const format = formatOf(q);
+  const prompt = format === "gap" ? q.prompt.replace(GAP_PREFIX, "") : q.prompt;
+  return { id: q.id, topic_id: q.topic_id, type: q.type, prompt, options: q.options, source_chunk_ids: q.source_chunk_ids, format };
+}
+
+// Gap-fill items made at ingest start with this line (scripts/ingest/hf/moodle_to_rows.py).
+const GAP_PREFIX = /^Дополнете ја празнината \(____\):\s*/;
+
+export function formatOf(q: Question): AnswerFormat {
+  if (q.type === "mcq") return GAP_PREFIX.test(q.prompt) ? "gap" : "single";
+  if (isNumeric(q)) return "numeric";
+  const pts = q.rubric?.reduce((s, r) => s + r.points, 0) ?? 0;
+  return pts >= 3 ? "essay" : "short";
 }
 
 // First number in a string; accepts "4", "4,0", "-11 s", "1.9".

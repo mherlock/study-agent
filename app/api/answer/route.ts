@@ -38,6 +38,11 @@ export async function POST(req: Request) {
       score = norm(answer) === norm(question.answer) ? 1 : 0;
       feedback = score ? "Точно." : `Точниот одговор е: ${question.answer}`;
       citations = cite(chunks, question.prompt);
+    } else if (norm(answer) === "не знам") {
+      score = 0; // no LLM call for "I don't know"
+      feedback = "";
+      rubric = question.rubric?.map((r) => ({ ...r, earned: 0 })) ?? null;
+      citations = cite(chunks, question.prompt);
     } else if (isNumeric(question)) {
       score = numberMatches(answer, question.answer) ? 1 : 0;
       feedback = score ? "Точно." : `Точниот одговор е: ${question.answer}`;

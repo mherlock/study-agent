@@ -33,6 +33,14 @@ const questionSchema = {
 
 type RawQ = { type: "mcq" | "short"; prompt: string; options?: string[]; answer: string; rubric?: { criterion: string; points: number }[]; sources: number[] };
 
+// The model returns either { questions: [...] }, a bare array, or a single question object.
+function listOf(res: unknown): RawQ[] {
+  if (Array.isArray(res)) return res as RawQ[];
+  const o = res as { questions?: RawQ[] } & RawQ;
+  if (Array.isArray(o?.questions)) return o.questions;
+  return o && typeof o === "object" ? [o] : [];
+}
+
 function toQuestion(topicId: string, chunks: RetrievedChunk[], raw: RawQ): Omit<Question, "id"> | null {
   // The model sometimes renames fields; accept the common variants.
   const x = raw as RawQ & { question?: string; text?: string; correct_answer?: string; model_answer?: string };
@@ -62,28 +70,29 @@ function toQuestion(topicId: string, chunks: RetrievedChunk[], raw: RawQ): Omit<
 export const writeQuestions: WriteQuestions = async (topic, chunks, n, style) => {
   const nMcq = Math.ceil(n * 0.6);
   const styleText = style?.length ? `\n\nСтил на прашањата од минати испити:\n${style.slice(0, 6).map((q) => `- ${q.text}`).join("\n")}` : "";
-  const res = await chatJson<{ questions: RawQ[] }>([
+  const res = await chatJson<unknown>([
     { role: "system", content: `${MK} Ти си асистент кој составува испитни прашања за студенти.` },
     {
       role: "user",
       content: `Тема: ${topic.name}\n\nИзвори:\n${sources(chunks)}${styleText}\n\nНапиши ${nMcq} прашања со избор (type "mcq", точно 4 опции, "answer" е точниот текст на една опција) и ${n - nMcq} прашања со краток одговор (type "short", "answer" е модел-одговор, "rubric" 2-4 критериуми со поени). Во "sources" стави ги броевите на изворите што го поддржуваат одговорот. Врати JSON.`,
     },
   ], questionSchema);
-  const out = (res.questions ?? []).map((r) => toQuestion(topic.id, chunks, r)).filter(Boolean) as Omit<Question, "id">[];
+  const out = listOf(res).map((r) => toQuestion(topic.id, chunks, r)).filter(Boolean) as Omit<Question, "id">[];
   if (!out.length) console.error("writeQuestions: nothing usable", JSON.stringify(res).slice(0, 2000));
   return out;
 };
 
 // A mock-exam variant of one past exam question: same style and difficulty, different specifics.
 export async function writeVariant(past: PastQuestion, topicId: string, chunks: RetrievedChunk[]): Promise<Omit<Question, "id"> | null> {
-  const res = await chatJson<{ questions: RawQ[] }>([
+  const res = await chatJson<unknown>([
     { role: "system", content: `${MK} Составуваш пробен испит во стилот на минатите испити.` },
     {
       role: "user",
       content: `Минато испитно прашање (${past.points} поени):\n${past.text}\n\nИзвори:\n${sources(chunks)}\n\nНапиши ЕДНО ново прашање со ист стил и тежина, но различни детали (type "short"), со модел-одговор во "answer", "rubric" 2-5 критериуми, и "sources". Врати JSON со низа "questions".`,
     },
   ], questionSchema);
-  const q = res.questions[0] ? toQuestion(topicId, chunks, { ...res.questions[0], type: "short" }) : null;
+  const first = listOf(res)[0];
+  const q = first ? toQuestion(topicId, chunks, { ...first, type: "short" }) : null;
   return q ? { ...q, past_question_id: past.id, points: past.points } : null;
 }
 

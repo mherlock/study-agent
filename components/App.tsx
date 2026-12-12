@@ -2,6 +2,7 @@
 // The whole demo path as one client-side state machine. Progress lives in localStorage + Supabase,
 // per signed-in account (or per device for guests). Students pick a course; admins also get a link to /admin.
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, auth } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
 import type { AuthUserInfo, CourseResponse, CourseSummary, PlanResponse, Topic } from "@/lib/types";
@@ -45,10 +46,17 @@ export default function App() {
     setWho(null);
   };
 
-  if (who === undefined) return <Spinner label={mk.loading} />;
+  if (who === undefined || (who && who !== "guest" && who.role === "admin")) return <><ToAdmin on={!!who} /><Spinner label={mk.loading} /></>;
   if (who === null) return <Login onDone={signedIn} onGuest={() => { localStorage.setItem("guest", "1"); setWho("guest"); }} />;
   const user = who === "guest" ? null : who;
   return <Student key={user?.id ?? "guest"} user={user} onLogout={logout} onLogin={() => { localStorage.removeItem("guest"); setWho(null); }} />;
+}
+
+// The admin works on /admin only.
+function ToAdmin({ on }: { on: boolean }) {
+  const router = useRouter();
+  useEffect(() => { if (on) router.replace("/admin"); }, [on, router]);
+  return null;
 }
 
 function Student({ user, onLogout, onLogin }: { user: AuthUserInfo | null; onLogout: () => void; onLogin: () => void }) {

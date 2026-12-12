@@ -2,7 +2,6 @@
 // /admin: an admin uploads a course: its name, the exam-question material (.parquet) and the
 // "Содржина на предметната програма" text (lecture and exercise titles). "Готово" builds the course
 // (/api/admin/import) and embeds its sources (/api/admin/embed). Existing courses can be deleted.
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { adminApi, api, auth } from "@/lib/client";
@@ -28,7 +27,7 @@ export default function Admin() {
     <div className="flex flex-col gap-5">
       <div className="-mt-8 flex items-center justify-between gap-3 text-[13px] text-muted">
         <span className="truncate">{who.email}</span>
-        <span className="flex shrink-0 gap-3"><Link href="/" className={`${small} no-underline`}>{mk.admin.toApp}</Link><button className={small} onClick={logout}>{mk.auth.logout}</button></span>
+        <button className={`${small} shrink-0`} onClick={logout}>{mk.auth.logout}</button>
       </div>
       <h1 className="m-0 text-[26px] font-bold leading-[1.15]">{mk.admin.title}</h1>
       <Panel />
@@ -142,6 +141,7 @@ function NewCourse({ onDone }: { onDone: () => void }) {
   const [parquet, setParquet] = useState<File | null>(null);
   const [syllabus, setSyllabus] = useState("");
   const [sylName, setSylName] = useState<string>();
+  const [formKey, setFormKey] = useState(0); // bump to remount the file inputs (clears them)
   const [status, setStatus] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -171,6 +171,11 @@ function NewCourse({ onDone }: { onDone: () => void }) {
       }
       setResult(r);
       setStatus("");
+      setName("");
+      setParquet(null);
+      setSyllabus("");
+      setSylName(undefined);
+      setFormKey((k) => k + 1);
       onDone();
     } catch (e) {
       setErr((e as Error).message);
@@ -187,10 +192,10 @@ function NewCourse({ onDone }: { onDone: () => void }) {
         <input value={name} onChange={(e) => setName(e.target.value)} className={input} />
       </label>
       <div className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.material}
-        <FilePick accept=".parquet" name={parquet?.name} onPick={setParquet} />
+        <FilePick key={`p${formKey}`} accept=".parquet" name={parquet?.name} onPick={setParquet} />
       </div>
       <div className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.syllabus}
-        <FilePick accept=".txt,text/plain" name={sylName} onPick={async (f) => { setSylName(f?.name); setSyllabus(f ? await f.text() : ""); }} />
+        <FilePick key={`s${formKey}`} accept=".txt,text/plain" name={sylName} onPick={async (f) => { setSylName(f?.name); setSyllabus(f ? await f.text() : ""); }} />
         <span className="text-[13px] font-normal leading-[1.4] text-muted">{syl ? (nl ? mk.admin.syllabusFound(nl, Object.keys(syl.exercises).length) : mk.admin.noLectures) : mk.admin.syllabusHint}</span>
       </div>
       <div className="text-[13px] text-muted">{mk.admin.replaceNote}</div>

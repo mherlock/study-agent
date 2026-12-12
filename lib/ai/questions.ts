@@ -36,8 +36,14 @@ type RawQ = { type: "mcq" | "short"; prompt: string; options?: string[]; answer:
 function toQuestion(topicId: string, chunks: RetrievedChunk[], r: RawQ): Omit<Question, "id"> | null {
   if (!r.prompt || !r.answer) return null;
   if (r.type === "mcq") {
-    const opts = (r.options ?? []).filter(Boolean);
-    if (opts.length < 3 || !opts.includes(r.answer)) return null;
+    const opts = (r.options ?? []).map((o) => String(o).replace(/^\s*[A-DА-Г][).:]\s+/, "").trim()).filter(Boolean);
+    if (opts.length < 3) return null;
+    r.options = opts;
+    const a = String(r.answer).replace(/^\s*[A-DА-Г][).:]\s+/, "").trim();
+    const letter = /^[A-DА-Г]$/i.test(a) ? "ABCDАБВГ".indexOf(a.toUpperCase()) % 4 : -1;
+    const hit = opts.find((o) => o === a) ?? (letter >= 0 ? opts[letter] : undefined) ?? opts.find((o) => o.includes(a) || a.includes(o));
+    if (!hit) return null;
+    r.answer = hit;
   }
   return {
     topic_id: topicId,
@@ -60,7 +66,9 @@ export const writeQuestions: WriteQuestions = async (topic, chunks, n, style) =>
       content: `Тема: ${topic.name}\n\nИзвори:\n${sources(chunks)}${styleText}\n\nНапиши ${nMcq} прашања со избор (type "mcq", точно 4 опции, "answer" е точниот текст на една опција) и ${n - nMcq} прашања со краток одговор (type "short", "answer" е модел-одговор, "rubric" 2-4 критериуми со поени). Во "sources" стави ги броевите на изворите што го поддржуваат одговорот. Врати JSON.`,
     },
   ], questionSchema);
-  return res.questions.map((r) => toQuestion(topic.id, chunks, r)).filter(Boolean) as Omit<Question, "id">[];
+  const out = (res.questions ?? []).map((r) => toQuestion(topic.id, chunks, r)).filter(Boolean) as Omit<Question, "id">[];
+  if (!out.length) console.error("writeQuestions: nothing usable", JSON.stringify(res).slice(0, 2000));
+  return out;
 };
 
 // A mock-exam variant of one past exam question: same style and difficulty, different specifics.

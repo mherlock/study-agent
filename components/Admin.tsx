@@ -94,7 +94,7 @@ function base64(b: Uint8Array) {
 // and "<image N>" in the question and its options becomes [[img:URL]], which the student app shows.
 async function readParquet(f: File, onImage: (n: number) => void): Promise<unknown[]> {
   const [{ parquetReadObjects }, { compressors }] = await Promise.all([import("hyparquet"), import("hyparquet-compressors")]);
-  const rows = await parquetReadObjects({ file: await f.arrayBuffer(), compressors, utf8: false }) // utf8:false keeps image bytes binary;
+  const rows = await parquetReadObjects({ file: await f.arrayBuffer(), compressors, utf8: false }); // utf8:false keeps image bytes binary
   const stamp = Date.now().toString(36);
   let uploaded = 0;
   const out = [];

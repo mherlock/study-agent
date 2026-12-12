@@ -3,6 +3,7 @@
 // "Содржина на предметната програма" text (lecture and exercise titles). "Готово" builds the course
 // (/api/admin/import) and embeds its sources (/api/admin/embed). Existing courses can be deleted.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { adminApi, api, auth } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
@@ -22,15 +23,7 @@ export default function Admin() {
 
   if (who === undefined) return <Spinner label={mk.loading} />;
   if (!who) return <Login onDone={check} />;
-  if (who.role !== "admin") {
-    return (
-      <div className="flex flex-col gap-4">
-        <ErrorNote text={mk.admin.notAdmin} />
-        <Link href="/" className="text-sm font-semibold text-primary">{mk.admin.toApp}</Link>
-        <button className={small} onClick={logout}>{mk.auth.logout}</button>
-      </div>
-    );
-  }
+  if (who.role !== "admin") return <ToStudentApp />;
   return (
     <div className="flex flex-col gap-5">
       <div className="-mt-8 flex items-center justify-between gap-3 text-[13px] text-muted">
@@ -41,6 +34,13 @@ export default function Admin() {
       <Panel />
     </div>
   );
+}
+
+// Everyone except the admin is a student: send them to the student app.
+function ToStudentApp() {
+  const router = useRouter();
+  useEffect(() => { router.replace("/"); }, [router]);
+  return <Spinner label={mk.loading} />;
 }
 
 function Panel() {

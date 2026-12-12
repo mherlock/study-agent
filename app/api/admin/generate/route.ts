@@ -10,7 +10,7 @@ import type { PastQuestion, Topic } from "@/lib/types";
 
 export const maxDuration = 300;
 
-type Body = { topicId?: string; n?: number; pastQuestionId?: string; debug?: string };
+type Body = { topicId?: string; n?: number; pastQuestionId?: string; debug?: string; answer?: string };
 
 export async function GET(req: Request) {
   return handle(req, () => Promise.resolve(queryBody(req) as unknown as Body));
@@ -40,6 +40,14 @@ async function handle(req: Request, getBody: () => Promise<Body>) {
       const { error } = await sb.from("questions").insert(q);
       if (error) throw error;
       return Response.json({ inserted: 1 });
+    }
+    if (body.debug === "grade") {
+      const { gradeShort } = await import("@/lib/ai/questions");
+      const { debug } = await import("@/lib/ai/ollama");
+      const { data: q } = await sb.from("questions").select("*").eq("type", "short").limit(1).single();
+      const { data: ch } = await sb.from("chunks").select("id, topic_id, content, source, page").eq("topic_id", q!.topic_id).limit(3);
+      const g = await gradeShort(q as never, String((body as { answer?: string }).answer ?? "Делумен одговор."), (ch ?? []).map((c) => ({ ...c, similarity: 1 })));
+      return Response.json({ grade: g, raw: debug.lastRaw });
     }
     if (body.debug) {
       const { chat } = await import("@/lib/ai/ollama");

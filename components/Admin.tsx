@@ -125,10 +125,23 @@ async function readParquet(f: File, onImage: (n: number) => void): Promise<unkno
   return out;
 }
 
+// File picker styled like the design canvas: grey "Избери фајл" button + the chosen file name.
+// The real input stays in the label (visually hidden, still focusable) so keyboard users can use it.
+function FilePick({ accept, name, onPick }: { accept: string; name?: string; onPick: (f: File | null) => void }) {
+  return (
+    <label className="flex min-w-0 cursor-pointer items-center gap-2.5 font-normal">
+      <input type="file" accept={accept} onChange={(e) => onPick(e.target.files?.[0] ?? null)} className="peer sr-only" />
+      <span className="flex h-9 shrink-0 items-center rounded-lg border border-[#D6D3C9] bg-[#EFEDE6] px-3 text-[13px] font-semibold text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-primary">{mk.admin.pick}</span>
+      <span className={`min-w-0 truncate text-[13px] ${name ? "text-ink" : "text-muted"}`}>{name ?? mk.admin.noFile}</span>
+    </label>
+  );
+}
+
 function NewCourse({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const [parquet, setParquet] = useState<File | null>(null);
   const [syllabus, setSyllabus] = useState("");
+  const [sylName, setSylName] = useState<string>();
   const [status, setStatus] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -173,13 +186,13 @@ function NewCourse({ onDone }: { onDone: () => void }) {
       <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.name}
         <input value={name} onChange={(e) => setName(e.target.value)} className={input} />
       </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.material}
-        <input type="file" accept=".parquet" onChange={(e) => setParquet(e.target.files?.[0] ?? null)} className="text-sm font-normal" />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.syllabus}
-        <input type="file" accept=".txt,text/plain" onChange={async (e) => { const f = e.target.files?.[0]; setSyllabus(f ? await f.text() : ""); }} className="text-sm font-normal" />
+      <div className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.material}
+        <FilePick accept=".parquet" name={parquet?.name} onPick={setParquet} />
+      </div>
+      <div className="flex flex-col gap-1.5 text-sm font-semibold">{mk.admin.syllabus}
+        <FilePick accept=".txt,text/plain" name={sylName} onPick={async (f) => { setSylName(f?.name); setSyllabus(f ? await f.text() : ""); }} />
         <span className="text-[13px] font-normal leading-[1.4] text-muted">{syl ? (nl ? mk.admin.syllabusFound(nl, Object.keys(syl.exercises).length) : mk.admin.noLectures) : mk.admin.syllabusHint}</span>
-      </label>
+      </div>
       <div className="text-[13px] text-muted">{mk.admin.replaceNote}</div>
       <Button disabled={busy || !name.trim() || !parquet || !nl} onClick={go}>{busy ? mk.admin.busy : mk.admin.done}</Button>
       {status && <div className="text-[13px] text-muted">{status}</div>}

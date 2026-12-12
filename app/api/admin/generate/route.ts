@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 // POST /api/admin/generate: grow the question bank.
 // { topicId, n } writes n practice questions for a topic from its chunks (styled after past exams);
 // { pastQuestionId } writes one mock-exam variant of a past exam question.
@@ -13,6 +14,7 @@ export const maxDuration = 300;
 type Body = { topicId?: string; n?: number; pastQuestionId?: string; debug?: string; answer?: string };
 
 export async function GET(req: Request) {
+  await connection(); // never prerender
   return handle(req, () => Promise.resolve(queryBody(req) as unknown as Body));
 }
 

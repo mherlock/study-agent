@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 // POST /api/admin/embed: embed chunks that have no embedding yet (100 per call; call until remaining = 0).
 // Chunks without a topic are assigned to the topic whose name embedding is closest.
 import { fail, readBody, need } from "@/lib/api";
@@ -16,6 +17,7 @@ const cos = (a: number[], b: number[]) => {
 type Body = { courseId: string };
 
 export async function GET(req: Request) {
+  await connection(); // never prerender
   return handle(req, () => Promise.resolve(queryBody(req) as unknown as Body));
 }
 

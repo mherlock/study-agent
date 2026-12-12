@@ -9,7 +9,7 @@ import { Feedback, QuestionCard } from "@/components/QuestionCard";
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const addDays = (iso: string, d: number) => { const x = new Date(iso + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + d); return x.toISOString().slice(0, 10); };
 const daysLeft = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - Date.parse(todayIso())) / 86400000));
-const fmtDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("mk-MK", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDate = mk.date;
 
 export function Start({ data, onStart }: { data: CourseResponse; onStart: (examDate: string) => void }) {
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
@@ -87,7 +87,7 @@ export function PlanView({ res, topics, examDate, title, intro, onPractice, onMo
           <p className="text-xs font-medium uppercase tracking-wide text-weak">{mk.plan.today}</p>
           {today[1].map((it, k) => (
             <button key={k} onClick={() => go(it.topic_id, it.activity)} className="flex min-h-11 w-full items-center justify-between rounded-xl bg-ground px-3 py-2 text-left">
-              <span><span className="font-medium">{it.topic_name}</span><span className="block text-xs text-ink/60">{mk.plan.activity[it.activity]} · {mk.plan.minutes(it.minutes)}</span></span>
+              <span><span className="font-medium">{it.activity === "mock" ? mk.plan.activity.mock : it.topic_name}</span><span className="block text-xs text-ink/60">{it.activity === "mock" ? "" : `${mk.plan.activity[it.activity]} · `}{mk.plan.minutes(it.minutes)}</span></span>
               <span className="text-primary">→</span>
             </button>
           ))}
@@ -102,10 +102,10 @@ export function PlanView({ res, topics, examDate, title, intro, onPractice, onMo
         <ol className="space-y-3">
           {byDate.slice(1).map(([date, items]) => (
             <li key={date} className="text-sm">
-              <p className="font-medium capitalize">{fmtDate(date)}</p>
+              <p className="font-medium first-letter:uppercase">{fmtDate(date)}</p>
               {items.map((it, k) => (
                 <button key={k} onClick={() => go(it.topic_id, it.activity)} className="flex w-full justify-between py-0.5 text-left text-ink/80">
-                  <span className={it.activity === "mock" ? "text-weak" : ""}>{it.topic_name} · {mk.plan.activity[it.activity]}</span>
+                  <span className={it.activity === "mock" ? "text-weak" : ""}>{it.activity === "mock" ? mk.plan.activity.mock : `${it.topic_name} · ${mk.plan.activity[it.activity]}`}</span>
                   <span className="text-ink/50">{mk.plan.minutes(it.minutes)}</span>
                 </button>
               ))}
@@ -179,6 +179,7 @@ export function Mock({ courseId, onBack }: { courseId: string; onBack: () => voi
           <textarea aria-label={`${mk.practice.yourAnswer} ${k + 1}`} rows={4} disabled={!!results || busy} value={answers[q.id] ?? ""}
             onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} placeholder={mk.practice.placeholder}
             className="w-full rounded-xl border border-black/10 bg-card p-3" />
+          {results?.[q.id] && <p className="text-sm font-semibold">{mk.mock.earned(Math.round(q.points * results[q.id].score * 10) / 10, q.points)}</p>}
           {results?.[q.id] && <Feedback res={results[q.id]} short />}
         </div>
       ))}

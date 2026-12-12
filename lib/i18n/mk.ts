@@ -64,6 +64,7 @@ export const mk = {
     basedOn: (y: number) => `според испит од ${y}`,
     submit: "Предај",
     total: (s: number) => `Резултат: ${s} / 100`,
+    earned: (e: number, p: number) => `${e} / ${p} поени`,
     empty: "Сè уште нема пробен испит за овој предмет.",
   },
   result: {
@@ -78,6 +79,12 @@ export const mk = {
     congrats: "Честитки! Резултатот е зачуван.",
   },
   retake: { title: "План за поправен", intro: "Планот почнува од темите каде што најмногу губиш поени." },
+  date: (iso: string) => {
+    const d = new Date(iso + "T00:00:00Z");
+    const days = ["недела", "понеделник", "вторник", "среда", "четврток", "петок", "сабота"];
+    const months = ["јан", "фев", "мар", "апр", "мај", "јун", "јул", "авг", "сеп", "окт", "ное", "дек"];
+    return `${days[d.getUTCDay()]}, ${d.getUTCDate()} ${months[d.getUTCMonth()]}`;
+  },
   mastery: (score01: number) => `${Math.round(score01 * 100)}%`, // DB keeps 0..1, UI shows percent
   errors: { generic: "Нешто тргна наопаку. Обиди се повторно.", noCourse: "Сè уште нема вчитан предмет." },
 } as const;

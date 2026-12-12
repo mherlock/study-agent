@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 // GET /api/admin/smoke?token=…: runs the whole demo path against this deployment's own API
 // (course → diagnostic → answers → plan → practice → mock → failed result → retake plan) and reports.
 import { fail } from "@/lib/api";
@@ -7,6 +8,7 @@ import type * as T from "@/lib/types";
 export const maxDuration = 300;
 
 export async function GET(req: Request) {
+  await connection(); // never prerender
   try {
     requireAdmin(req);
     const origin = new URL(req.url).origin;

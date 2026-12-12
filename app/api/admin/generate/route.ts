@@ -10,7 +10,7 @@ import type { PastQuestion, Topic } from "@/lib/types";
 
 export const maxDuration = 300;
 
-type Body = { topicId?: string; n?: number; pastQuestionId?: string };
+type Body = { topicId?: string; n?: number; pastQuestionId?: string; debug?: string };
 
 export async function GET(req: Request) {
   return handle(req, () => Promise.resolve(queryBody(req) as unknown as Body));
@@ -40,6 +40,12 @@ async function handle(req: Request, getBody: () => Promise<Body>) {
       const { error } = await sb.from("questions").insert(q);
       if (error) throw error;
       return Response.json({ inserted: 1 });
+    }
+    if (body.debug) {
+      const { chat } = await import("@/lib/ai/ollama");
+      const t0 = Date.now();
+      const raw = await chat([{ role: "user", content: String(body.debug) }], body.debug === "json" ? { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] } : undefined).catch((e) => `ERR ${e}`);
+      return Response.json({ ms: Date.now() - t0, raw, model: process.env.OLLAMA_MODEL });
     }
     if (!body.topicId) throw new HttpError(400, "Missing topicId or pastQuestionId");
     const { data: topic } = await sb.from("topics").select("*").eq("id", body.topicId).single();

@@ -55,4 +55,5 @@ export const adminApi = {
   deleteCourse: (id: string) => call<{ ok: true }>(`/api/admin/courses?id=${encodeURIComponent(id)}`, undefined, "DELETE"),
   importCourse: (b: { name: string; syllabus: string; rows: unknown[] }) => call<T.ImportResponse>("/api/admin/import", b),
   embed: (courseId: string) => call<{ embedded: number; remaining: number }>("/api/admin/embed", { courseId }),
+  image: (b: { name: string; data: string; type: string }) => call<{ url: string }>("/api/admin/image", b),
 };

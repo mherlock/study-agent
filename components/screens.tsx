@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
 import type { AnswerResponse, CourseResponse, CourseSummary, LessonDay, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
-import { BigHeader, Button, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
+import { BigHeader, Button, Rich, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
 import { GradeCard } from "@/components/QuestionCard";
 
 export const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -107,7 +107,7 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
       </div>
       <div className="mt-5 flex flex-col gap-3">
         <div className="flex gap-2"><Chip tone="blue">{topic}</Chip><Chip>{mk.formats[q.format]}</Chip></div>
-        <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
+        <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]"><Rich text={q.prompt} /></h1>
       </div>
       <div className="mt-5 flex flex-col gap-2.5">
         {q.type === "mcq" ? q.options!.map((o, k) => (
@@ -350,7 +350,7 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
         <div className="mt-4 flex flex-col gap-4">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2"><Chip tone="blue">{topic.name}</Chip><Chip>{mk.formats[q.format]}</Chip></div>
-            <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
+            <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]"><Rich text={q.prompt} /></h1>
           </div>
           {q.type === "mcq" ? (
             <div className="flex flex-col gap-2.5">
@@ -486,7 +486,7 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
               <span className="font-semibold">{mk.mock.task(cur + 1)} · {topicName(q.topic_id)}</span>
               <span className="text-muted">{mk.mock.points(q.points)}</span>
             </div>
-            <div className="whitespace-pre-line text-base leading-[1.45]">{q.prompt}</div>
+            <div className="whitespace-pre-line text-base leading-[1.45]"><Rich text={q.prompt} /></div>
             {q.based_on_year && <div className="self-start rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs text-primary-ink">{mk.mock.similar(q.based_on_year)}</div>}
           </Card>
           {results ? (

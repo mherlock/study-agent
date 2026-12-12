@@ -75,10 +75,54 @@ function Panel() {
 
 // Only the fields the import uses; BigInt (parquet int64) becomes a number.
 const FIELDS = ["id", "type", "question_text", "choices", "single", "numerical_answers", "reference_answer_text", "default_grade", "blanks"];
-async function readParquet(f: File): Promise<unknown[]> {
+type Img = { bytes: Uint8Array };
+const isImg = (v: unknown): v is Img => !!v && typeof v === "object" && (v as Img).bytes instanceof Uint8Array;
+function mime(b: Uint8Array) {
+  if (b[0] === 0x89 && b[1] === 0x50) return "image/png";
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x47 && b[1] === 0x49) return "image/gif";
+  if (b[0] === 0x52 && b[1] === 0x49) return "image/webp";
+  if (b[0] === 0x3c) return "image/svg+xml";
+  return "image/png";
+}
+function base64(b: Uint8Array) {
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// Images live in columns like image_1…image_N (or an "images" list) as { bytes }. Each is uploaded,
+// and "<image N>" in the question and its options becomes [[img:URL]], which the student app shows.
+async function readParquet(f: File, onImage: (n: number) => void): Promise<unknown[]> {
   const [{ parquetReadObjects }, { compressors }] = await Promise.all([import("hyparquet"), import("hyparquet-compressors")]);
-  const rows = await parquetReadObjects({ file: await f.arrayBuffer(), compressors });
-  return JSON.parse(JSON.stringify(rows.map((r) => Object.fromEntries(FIELDS.map((k) => [k, r[k] ?? null]))), (_, v) => typeof v === "bigint" ? Number(v) : v));
+  const rows = await parquetReadObjects({ file: await f.arrayBuffer(), compressors, utf8: false }) // utf8:false keeps image bytes binary;
+  const stamp = Date.now().toString(36);
+  let uploaded = 0;
+  const out = [];
+  for (const r of rows) {
+    const imgs = new Map<number, Img>();
+    for (const [k, v] of Object.entries(r)) {
+      const m = k.match(/^image_?(\d+)$/i);
+      if (m && isImg(v)) imgs.set(Number(m[1]), v);
+      if (/^images?$/i.test(k) && Array.isArray(v)) v.forEach((x, i) => isImg(x) && imgs.set(i + 1, x));
+      if (/^image$/i.test(k) && isImg(v)) imgs.set(1, v);
+    }
+    const row = JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.map((k) => [k, r[k] ?? null])), (_, v) => typeof v === "bigint" ? Number(v) : v));
+    if (imgs.size) {
+      const urls = new Map<number, string>();
+      for (const [n, img] of imgs) {
+        const type = mime(img.bytes);
+        const { url } = await adminApi.image({ name: `${stamp}-${String(row.id)}-${n}.${type.split("/")[1].replace("svg+xml", "svg")}`, data: base64(img.bytes), type });
+        urls.set(n, url);
+        onImage(++uploaded);
+      }
+      const swap = (t: string | null) => t && t.replace(/<\s*image\s*_?(\d+)\s*>/gi, (all, n) => urls.has(Number(n)) ? `[[img:${urls.get(Number(n))}]]` : all);
+      row.question_text = swap(row.question_text);
+      for (const key of ["choices", "numerical_answers"]) for (const o of row[key] ?? []) o.text = swap(o.text);
+      for (const b of row.blanks ?? []) for (const o of b.options ?? []) o.text = swap(o.text);
+    }
+    out.push(row);
+  }
+  return out;
 }
 
 function NewCourse({ onDone }: { onDone: () => void }) {
@@ -100,7 +144,7 @@ function NewCourse({ onDone }: { onDone: () => void }) {
       setStatus(mk.admin.reading);
       let rows: unknown[];
       try {
-        rows = await readParquet(parquet!);
+        rows = await readParquet(parquet!, (n) => setStatus(mk.admin.images(n)));
       } catch {
         throw new Error(mk.admin.badParquet);
       }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, auth } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { AuthUserInfo, CourseResponse, CourseSummary, PlanResponse, Topic } from "@/lib/types";
+import type { AuthUserInfo, CourseResponse, CourseSummary, PlanResponse, Topic, Kolok } from "@/lib/types";
 import { ErrorNote, Page, Spinner } from "@/components/ui";
 import { AccountBar, AppHeader, Login, type Tab } from "@/components/Auth";
 import { daysLeft, Diagnostic, Mock, PlanView, Practice, Report, Retake, Start, todayIso, type CourseProgress } from "@/components/screens";
@@ -15,6 +15,7 @@ type Screen = { name: "start" } | { name: "diagnostic" } | Home | { name: "pract
 
 interface Saved {
   examDate: string;
+  partial?: Kolok; // 1 or 2 = колоквиум, 0/absent = испит
   plan?: PlanResponse;
   lastMock?: number;
   retake?: { date: string; plan: PlanResponse; score: number };
@@ -112,7 +113,7 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
     if (!data) return;
     setBusy(true);
     try {
-      const plan = await api.plan({ courseId: data.course.id, examDate });
+      const plan = await api.plan({ courseId: data.course.id, examDate, partial: saved?.partial });
       save({ ...(saved ?? { examDate }), examDate, plan });
       setScreen({ name: "plan" });
     } catch {
@@ -169,9 +170,9 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
     case "start":
       return <Start key={data.course.id} data={data} courses={courses} onPick={(id) => { setData(null); open(id, false); }}
         progressOf={progressOf} onContinue={() => setScreen(saved?.retake ? { name: "retake" } : { name: "plan" })}
-        onStart={(d) => { save({ examDate: d }); setScreen({ name: "diagnostic" }); }} />;
+        onStart={(d, partial) => { save({ examDate: d, partial }); setScreen({ name: "diagnostic" }); }} />;
     case "diagnostic":
-      return <Diagnostic courseId={data.course.id} topics={data.topics} onBack={() => setScreen({ name: "start" })} onDone={() => makePlan(saved!.examDate)} />;
+      return <Diagnostic courseId={data.course.id} partial={saved?.partial} topics={data.topics} onBack={() => setScreen({ name: "start" })} onDone={() => makePlan(saved!.examDate)} />;
     case "plan":
       return saved?.plan ? <PlanView res={saved.plan} data={data} examDate={saved.examDate}
         onStartToday={practice} onMock={() => setScreen({ name: "mock" })} onReport={() => setScreen({ name: "report" })} onRestart={restart} /> : null;
@@ -179,9 +180,9 @@ function Student({ user, onLogout }: { user: AuthUserInfo; onLogout: () => void 
       return saved?.retake ? <Retake res={saved.retake.plan} data={data} retakeDate={saved.retake.date} score={saved.retake.score}
         predicted={saved.lastMock ?? null} onStart={practice} onRestart={restart} /> : null;
     case "practice":
-      return <Practice topic={screen.topic} onBack={goHome} onFinish={screen.day ? (s) => finishDay(screen.day!, s) : undefined} />;
+      return <Practice topic={screen.topic} partial={saved?.partial} onBack={goHome} onFinish={screen.day ? (s) => finishDay(screen.day!, s) : undefined} />;
     case "mock":
-      return <Mock data={data} onBack={goHome} onReport={() => setScreen({ name: "report" })}
+      return <Mock data={data} partial={saved?.partial} onBack={goHome} onReport={() => setScreen({ name: "report" })}
         onScore={(s) => save({ ...saved!, lastMock: s })} />;
     case "report":
       return <Report data={data} examDate={saved?.examDate ?? data.course.exam_date ?? ""} onBack={() => setScreen(home)}

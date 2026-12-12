@@ -12,6 +12,7 @@ import { chatJson } from "@/lib/ai/ollama";
 import { moodleToTables, noteOf, type MoodleRow } from "@/lib/ingest/moodle";
 import { parseSyllabus } from "@/lib/ingest/syllabus";
 import { db } from "@/lib/server";
+import { halfSplit } from "@/lib/logic/partials";
 
 export const maxDuration = 300;
 
@@ -55,7 +56,7 @@ async function groupLectures(course: string, lectures: [string, string][]): Prom
 export async function POST(req: Request) {
   try {
     await requireAdmin(req);
-    const b = await readBody<{ name?: string; syllabus?: string; rows?: MoodleRow[] }>(req);
+    const b = await readBody<{ name?: string; syllabus?: string; rows?: MoodleRow[]; file?: string; syllabusFile?: string }>(req);
     const name = need(b.name?.trim(), "name");
     const syl = parseSyllabus(need(b.syllabus, "syllabus"));
     const lectures = Object.entries(syl.lectures).sort((x, y) => Number(x[0]) - Number(y[0]));
@@ -95,6 +96,17 @@ export async function POST(req: Request) {
       return `Предавање ${n}: ${syl.lectures[n]}` + (ex ? `\nВежби ${ex}: ${syl.exercises[ex]}` : "");
     };
     const { tables, stats } = moodleToTables(rows, { course: name, source: name, topics, sourceOf });
+
+    // Колоквиуми: first half of the lectures = К1, the rest = К2 (the admin can move them later).
+    const half = halfSplit(lectures.map(([n]) => Number(n)));
+    const file = b.file?.trim() || null;
+    Object.assign(tables.courses[0], {
+      lectures: lectures.map(([n, t]) => ({ n: Number(n), title: t, exercise: exerciseFor.has(n) ? Number(exerciseFor.get(n)) : null, partial: half.get(Number(n)) })),
+      files: file ? [file] : [],
+      syllabus: b.syllabus,
+      syllabus_file: b.syllabusFile?.trim() || null,
+    });
+    if (file) for (const t of ["chunks", "past_questions", "questions"] as const) for (const r of tables[t]) r.file = file;
 
     // 4. Replace any course with this name, then insert.
     const sb = db();

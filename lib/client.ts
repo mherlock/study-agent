@@ -45,7 +45,11 @@ export const api = {
 export const adminApi = {
   courses: () => call<{ courses: T.AdminCourse[] }>("/api/admin/courses"),
   deleteCourse: (id: string) => call<{ ok: true }>(`/api/admin/courses?id=${encodeURIComponent(id)}`, undefined, "DELETE"),
-  importCourse: (b: { name: string; syllabus: string; rows: unknown[] }) => call<T.ImportResponse>("/api/admin/import", b),
+  importCourse: (b: { name: string; syllabus: string; rows: unknown[]; file?: string; syllabusFile?: string }) => call<T.ImportResponse>("/api/admin/import", b),
   embed: (courseId: string) => call<{ embedded: number; remaining: number }>("/api/admin/embed", { courseId }),
+  course: (id: string) => call<T.AdminCourseDetail>(`/api/admin/course?id=${encodeURIComponent(id)}`),
+  updateCourse: (b: { id: string; name?: string; partials?: Record<string, 1 | 2>; syllabus?: string; syllabusFile?: string }) => call<{ ok: true }>("/api/admin/course", b, "PATCH"),
+  courseFile: (b: { courseId: string; action: "add" | "replace" | "remove"; file?: string; target?: string | null; rows?: unknown[] }) =>
+    call<{ ok: true; added?: number; skipped?: number; chunks?: number }>("/api/admin/course/file", b),
   image: (b: { name: string; data: string; type: string }) => call<{ url: string }>("/api/admin/image", b),
 };

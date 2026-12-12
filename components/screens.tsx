@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { AnswerResponse, CourseResponse, DayProgress, CourseSummary, LessonDay, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
+import type { AnswerResponse, CourseResponse, DayProgress, CourseSummary, LessonDay, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic, Kolok } from "@/lib/types";
 import { BigHeader, Button, Rich, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
 import { GradeCard } from "@/components/QuestionCard";
 
@@ -26,11 +26,11 @@ function hotTopics(res: PlanResponse, topics: Topic[]) {
 export interface CourseProgress { examDate: string; daysLeft: number; today: number; knowledge: number }
 
 export function Start({ data, courses, onPick, onStart, progressOf, onContinue }: {
-  data: CourseResponse; courses?: CourseSummary[]; onPick?: (id: string) => void; onStart: (examDate: string) => void;
+  data: CourseResponse; courses?: CourseSummary[]; onPick?: (id: string) => void; onStart: (examDate: string, partial: Kolok) => void;
   progressOf?: (courseId: string) => CourseProgress | null; onContinue?: () => void;
 }) {
   const [date, setDate] = useState(data.course.exam_date && data.course.exam_date > todayIso() ? data.course.exam_date : addDays(todayIso(), 21));
-  const [kind, setKind] = useState<"kol" | "isp">("isp");
+  const [kind, setKind] = useState<Kolok>(0); // 1. колок. · 2. колок. · Испит (0)
   const seg = (on: boolean) => `flex-1 cursor-pointer rounded-[9px] border-0 text-sm font-semibold ${on ? "bg-card text-ink" : "bg-transparent text-muted"}`;
   const n = data.topics.length * 2;
   const all = courses?.length ? courses : [{ id: data.course.id, name: data.course.name, topics: data.topics.length, pastQuestions: data.pastQuestions, exam_date: data.course.exam_date }];
@@ -90,8 +90,9 @@ export function Start({ data, courses, onPick, onStart, progressOf, onContinue }
         <div className="flex flex-col gap-1.5">
           <div className="text-sm font-semibold">{mk.course.kind}</div>
           <div className="flex h-12 gap-1 rounded-xl bg-chip p-1">
-            <button className={seg(kind === "kol")} onClick={() => setKind("kol")}>{mk.course.kol}</button>
-            <button className={seg(kind === "isp")} onClick={() => setKind("isp")}>{mk.course.isp}</button>
+            <button className={seg(kind === 1)} onClick={() => setKind(1)}>{mk.course.kol1}</button>
+            <button className={seg(kind === 2)} onClick={() => setKind(2)}>{mk.course.kol2}</button>
+            <button className={seg(kind === 0)} onClick={() => setKind(0)}>{mk.course.isp}</button>
           </div>
         </div>
       </div>
@@ -100,7 +101,7 @@ export function Start({ data, courses, onPick, onStart, progressOf, onContinue }
       <div className="mt-6 flex flex-col gap-2.5 lg:mt-0">
         {cur
           ? <Button onClick={onContinue}>{mk.course.continue}</Button>
-          : <Button disabled={!date} onClick={() => onStart(date)}>{mk.course.start}</Button>}
+          : <Button disabled={!date} onClick={() => onStart(date, kind)}>{mk.course.start}</Button>}
         <div className="text-center text-[13px] text-muted">{cur ? mk.course.continueNote(cur.examDate, cur.knowledge, cur.today) : mk.course.note(n)}</div>
       </div>
       </div>
@@ -109,14 +110,14 @@ export function Start({ data, courses, onPick, onStart, progressOf, onContinue }
 }
 
 // ---------- 2. Diagnostic ----------
-export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: string; topics: Topic[]; onBack: () => void; onDone: () => void }) {
+export function Diagnostic({ courseId, partial, topics, onBack, onDone }: { courseId: string; partial?: Kolok; topics: Topic[]; onBack: () => void; onDone: () => void }) {
   const [qs, setQs] = useState<PublicQuestion[] | null>(null);
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [perTopic, setPerTopic] = useState<Record<string, number>>({});
-  useEffect(() => { api.diagnostic({ courseId }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [courseId]);
+  useEffect(() => { api.diagnostic({ courseId, partial }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [courseId, partial]);
   if (err) return <ErrorNote text={err} />;
   if (!qs) return <Spinner label={mk.loading} />;
   if (!qs.length) return <Button onClick={onDone}>{mk.diagnostic.next}</Button>;
@@ -385,7 +386,7 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
 
 // ---------- 4. Practice ----------
 // onFinish: called instead of onBack after the last question (a plan session counts as done).
-export function Practice({ topic, onBack, onFinish }: { topic: Topic; onBack: () => void; onFinish?: (s: { questions: number; answered: number; gain: number }) => void }) {
+export function Practice({ topic, partial, onBack, onFinish }: { topic: Topic; partial?: Kolok; onBack: () => void; onFinish?: (s: { questions: number; answered: number; gain: number }) => void }) {
   const [qs, setQs] = useState<PublicQuestion[] | null>(null);
   const [stats, setStats] = useState<{ answered: number; first: number | null; last: number | null }>({ answered: 0, first: null, last: null });
   const [i, setI] = useState(0);
@@ -394,7 +395,7 @@ export function Practice({ topic, onBack, onFinish }: { topic: Topic; onBack: ()
   const [busy, setBusy] = useState(false);
   const [details, setDetails] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { api.practice({ topicId: topic.id, n: 8 }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [topic.id]);
+  useEffect(() => { api.practice({ topicId: topic.id, n: 8, partial }).then((r) => setQs(r.questions)).catch(() => setErr(mk.errors.generic)); }, [topic.id, partial]);
   const q = qs?.[i];
   async function submit(a: string) {
     if (!q) return;
@@ -500,7 +501,7 @@ function Timer({ minutes, running }: { minutes: number; running: boolean }) {
   );
 }
 
-export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse; onBack: () => void; onReport: () => void; onScore: (s: number) => void }) {
+export function Mock({ data, partial, onBack, onReport, onScore }: { data: CourseResponse; partial?: Kolok; onBack: () => void; onReport: () => void; onScore: (s: number) => void }) {
   const [exam, setExam] = useState<MockExam | null>(null);
   const [cur, setCur] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -508,7 +509,7 @@ export function Mock({ data, onBack, onReport, onScore }: { data: CourseResponse
   const [details, setDetails] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { api.mock({ courseId: data.course.id }).then((r) => setExam(r.exam)).catch(() => setErr(mk.errors.generic)); }, [data.course.id]);
+  useEffect(() => { api.mock({ courseId: data.course.id, partial }).then((r) => setExam(r.exam)).catch(() => setErr(mk.errors.generic)); }, [data.course.id, partial]);
 
   async function submit() {
     if (!exam) return;

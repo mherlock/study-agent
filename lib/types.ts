@@ -10,7 +10,12 @@ export interface Course {
   id: UUID;
   name: string;
   exam_date: string | null; // ISO date, e.g. "2027-01-20"
+  lectures?: Lecture[]; // syllabus lectures with their колоквиум (migration 0005)
 }
+
+// Колоквиум 1 or 2; 0 = the whole exam (испит).
+export type Kolok = 0 | 1 | 2;
+export interface Lecture { n: number; title: string; exercise: number | null; partial: 1 | 2 }
 
 export interface Topic {
   id: UUID;
@@ -116,7 +121,7 @@ export interface Citation {
 }
 
 // POST /api/diagnostic
-export interface DiagnosticRequest { courseId: UUID }
+export interface DiagnosticRequest { courseId: UUID; partial?: Kolok }
 export interface DiagnosticResponse { questions: PublicQuestion[] }
 
 // POST /api/answer
@@ -135,15 +140,15 @@ export interface AnswerResponse {
 }
 
 // POST /api/plan
-export interface PlanRequest { courseId: UUID; examDate: string }
+export interface PlanRequest { courseId: UUID; examDate: string; partial?: Kolok }
 export interface PlanResponse { plan: Plan; mastery: (Mastery & { topic_name: string })[] }
 
 // POST /api/practice
-export interface PracticeRequest { topicId: UUID; n: number }
+export interface PracticeRequest { topicId: UUID; n: number; partial?: Kolok }
 export interface PracticeResponse { questions: PublicQuestion[] }
 
 // POST /api/mock
-export interface MockRequest { courseId: UUID }
+export interface MockRequest { courseId: UUID; partial?: Kolok }
 export interface MockExam {
   course_id: UUID;
   duration_minutes: number;
@@ -213,3 +218,14 @@ export interface ImportResponse {
 export interface DayProgress { day: string; questions: number; answered: number; gain: number }
 export interface ProgressRequest { courseId: UUID; done?: DayProgress }
 export interface ProgressResponse { days: DayProgress[] }
+
+// GET /api/admin/course?id=…: the admin "Уреди предмет" page.
+export interface AdminCourseDetail {
+  id: UUID;
+  name: string;
+  files: { name: string | null; questions: number }[]; // null = the course's first import (name unknown)
+  syllabusFile: string | null;
+  exercises: number;
+  lectures: (Lecture & { questions: number })[];
+  topics: { id: UUID; name: string; lectures: number[] }[];
+}

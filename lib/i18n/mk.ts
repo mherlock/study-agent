@@ -26,6 +26,15 @@ export const mk = {
     note: (n: number) => `${n} прашања · околу ${Math.max(5, Math.round(n * 1.5))} минути · „Не знам“ е дозволено`,
     restart: "Почни одново",
   },
+  formats: {
+    single: "Избери еден одговор",
+    multi: "Избери повеќе од еден одговор",
+    gap: "Дополни",
+    numeric: "Пресметај",
+    essay: "Есејско",
+    short: "Краток одговор",
+  } as Record<string, string>,
+  numberPlaceholder: "Внеси број…",
   diagnostic: {
     title: "Дијагностички тест",
     mcq: "Избери еден одговор",

@@ -95,7 +95,7 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
         {qs.map((_, k) => <div key={k} className={`h-1.5 rounded-[3px] ${k < i ? "bg-primary" : k === i ? "bg-[#8FA0E6]" : "bg-[#DDDACF]"}`} />)}
       </div>
       <div className="mt-5 flex flex-col gap-3">
-        <div className="flex gap-2"><Chip tone="blue">{topic}</Chip><Chip>{q.type === "mcq" ? mk.diagnostic.mcq : mk.diagnostic.short}</Chip></div>
+        <div className="flex gap-2"><Chip tone="blue">{topic}</Chip><Chip>{mk.formats[q.format]}</Chip></div>
         <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
       </div>
       <div className="mt-5 flex flex-col gap-2.5">
@@ -224,15 +224,23 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
       {err && <div className="mt-4"><ErrorNote text={err} /></div>}
       {!qs && !err && <Spinner label={mk.loading} />}
       {qs && !qs.length && <p>{mk.practice.empty}</p>}
+      {q && qs && (
+        <div className="mt-5 grid gap-1" style={{ gridTemplateColumns: `repeat(${qs.length}, minmax(0, 1fr))` }} aria-hidden="true">
+          {qs.map((_, k) => <div key={k} className={`h-1.5 rounded-[3px] ${k < i ? "bg-primary" : k === i ? "bg-[#8FA0E6]" : "bg-[#DDDACF]"}`} />)}
+        </div>
+      )}
       {q && (
         <div className="mt-4 flex flex-col gap-4">
-          <h1 className="m-0 whitespace-pre-line text-lg font-semibold leading-[1.35]">{q.prompt}</h1>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2"><Chip tone="blue">{topic.name}</Chip><Chip>{mk.formats[q.format]}</Chip></div>
+            <h1 className="m-0 whitespace-pre-line text-[22px] font-semibold leading-[1.3]">{q.prompt}</h1>
+          </div>
           {q.type === "mcq" ? (
             <div className="flex flex-col gap-2.5">
               {q.options!.map((o, k) => (
                 <Option key={o} letter={LETTERS[k]} text={o} selected={answer === o} disabled={!!res || busy}
                   state={res ? (o === res.correctAnswer ? "right" : o === answer ? "wrong" : undefined) : undefined}
-                  onClick={() => { setAnswer(o); submit(o); }} />
+                  onClick={() => setAnswer(o)} />
               ))}
             </div>
           ) : res ? (
@@ -242,9 +250,9 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
             </div>
           ) : (
             <>
-              <textarea aria-label={mk.practice.yourAnswer} rows={6} value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={busy}
-                placeholder={mk.practice.placeholder} className="w-full resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] leading-normal" />
-              <Button disabled={busy || answer.trim().length < 1} onClick={() => submit(answer)}>{busy ? mk.grading : mk.practice.submit}</Button>
+              <textarea aria-label={mk.practice.yourAnswer} rows={q.format === "numeric" ? 1 : 6} value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={busy}
+                inputMode={q.format === "numeric" ? "decimal" : undefined}
+                placeholder={q.format === "numeric" ? mk.numberPlaceholder : mk.practice.placeholder} className="w-full resize-none rounded-[14px] border border-line2 bg-card px-3.5 py-3 text-[15px] leading-normal" />
             </>
           )}
           {busy && q.type === "mcq" && <Spinner label={mk.grading} />}
@@ -258,6 +266,12 @@ export function Practice({ topic, onBack }: { topic: Topic; onBack: () => void }
         </div>
       )}
       <Grow />
+      {q && !res && (
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" disabled={busy} onClick={() => { setAnswer(mk.diagnostic.dontKnow); submit(mk.diagnostic.dontKnow); }}>{mk.diagnostic.dontKnow}</Button>
+          <Button disabled={busy || !answer.trim()} onClick={() => submit(answer)}>{busy ? mk.grading : mk.practice.submit}</Button>
+        </div>
+      )}
       {res && (
         <div className={`mt-4 grid gap-2.5 ${res.rubric ? "grid-cols-2" : "grid-cols-1"}`}>
           {res.rubric && <Button variant="secondary" className="text-[15px]" onClick={() => setDetails(!details)}>{details ? mk.practice.hideCheck : mk.practice.check}</Button>}

@@ -103,7 +103,9 @@ export interface ExamResult {
 // ---------- API contracts (one pair per route in app/api) ----------
 
 // Questions sent to the client never include the answer or rubric.
-export type PublicQuestion = Omit<Question, "answer" | "rubric" | "past_question_id" | "points">;
+// How the student answers; shown as a tag on the question.
+export type AnswerFormat = "single" | "multi" | "gap" | "numeric" | "essay" | "short";
+export type PublicQuestion = Omit<Question, "answer" | "rubric" | "past_question_id" | "points"> & { format: AnswerFormat };
 
 export interface Citation {
   chunk_id: UUID;

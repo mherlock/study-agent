@@ -163,12 +163,7 @@ function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; e
           </button>
         </div>
       )}
-      {ai && (
-        <>
-          <div className="text-xs text-primary-ink">{mk.plan.lessonsAi(ai.model ?? "Qwen")}</div>
-          <LessonCalendar days={ai.days} examDate={examDate} />
-        </>
-      )}
+      {ai && <LessonCalendar days={ai.days} examDate={examDate} />}
     </Card>
   );
 }
@@ -294,18 +289,6 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
               </button>
             );
           })}
-          <div className="flex gap-1.5 pt-1">
-            {days.slice(0, 7).map(([date, items], k) => {
-              const mock = items.some((x) => x.activity === "mock");
-              const style = k === 0 ? "bg-primary text-white" : mock ? "bg-weak-soft text-[#7A330A]" : "bg-ground text-ink2";
-              return (
-                <div key={date} className={`flex flex-1 flex-col items-center gap-px rounded-[10px] py-1.5 ${style}`}>
-                  <span className="text-[11px]">{mk.dow(date)}</span>
-                  <span className="text-sm font-semibold">{Number(date.slice(8))}</span>
-                </div>
-              );
-            })}
-          </div>
           <div className="text-xs text-muted">{mk.plan.mockEvery}</div>
         </Card>
       )}

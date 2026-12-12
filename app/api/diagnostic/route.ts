@@ -12,10 +12,19 @@ export async function POST(req: Request) {
     if (error) throw error;
     const all = shuffle((data ?? []) as Question[]);
     const picked: Question[] = [];
+    // Per topic: plain MCQs first, then gap-fill MCQs, then the rest; never two from the same
+    // source chunk (gap-fill items of one text would give each other away).
+    const rank = (q: Question) => (q.type !== "mcq" ? 2 : q.prompt.startsWith("Дополнете") ? 1 : 0);
     for (const t of topics) {
-      const mine = all.filter((q) => q.topic_id === t.id);
-      const mcq = mine.filter((q) => q.type === "mcq");
-      picked.push(...(mcq.length >= 2 ? mcq.slice(0, 2) : mine.slice(0, 2)));
+      const mine = all.filter((q) => q.topic_id === t.id).sort((a, b) => rank(a) - rank(b));
+      const used = new Set<string>();
+      for (const q of mine) {
+        if (picked.filter((p) => p.topic_id === t.id).length >= 2) break;
+        const src = q.source_chunk_ids[0] ?? q.id;
+        if (used.has(src)) continue;
+        used.add(src);
+        picked.push(q);
+      }
     }
     const res: DiagnosticResponse = { questions: shuffle(picked).slice(0, 10).map(toPublic) };
     return Response.json(res);

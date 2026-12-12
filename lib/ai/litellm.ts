@@ -65,7 +65,7 @@ export async function llmEmbed(texts: string[], kind: "query" | "document"): Pro
     ? texts.map((t) => `Instruct: Given a student's exam question, retrieve course material that answers it\nQuery: ${t}`)
     : texts;
   const data = await post<{ data: { embedding: number[]; index: number }[] }>("/embeddings", {
-    model: embedModel(), input, dimensions: QWEN_DIMS,
+    model: embedModel(), input, // the proxy rejects `dimensions`; we cut to 512 below
   }, 60000);
   return [...data.data].sort((a, b) => a.index - b.index).map((d) => {
     const v = d.embedding.slice(0, QWEN_DIMS);

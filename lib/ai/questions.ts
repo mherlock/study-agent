@@ -74,7 +74,7 @@ export const writeQuestions: WriteQuestions = async (topic, chunks, n, style) =>
     { role: "system", content: `${MK} Ти си асистент кој составува испитни прашања за студенти.` },
     {
       role: "user",
-      content: `Тема: ${topic.name}\n\nИзвори:\n${sources(chunks)}${styleText}\n\nНапиши ${nMcq} прашања со избор (type "mcq", точно 4 опции, "answer" е точниот текст на една опција) и ${n - nMcq} прашања со краток одговор (type "short", "answer" е модел-одговор, "rubric" 2-4 критериуми со поени). Во "sources" стави ги броевите на изворите што го поддржуваат одговорот. Врати JSON.`,
+      content: `Тема: ${topic.name}\n\nИзвори:\n${sources(chunks)}${styleText}\n\nНапиши ${nMcq} прашања со избор (type "mcq", точно 4 опции, "answer" е точниот текст на една опција) и ${n - nMcq} прашања со краток одговор (type "short", "answer" е модел-одговор, "rubric" 2-4 критериуми со поени). Во "sources" стави ги броевите на изворите што го поддржуваат одговорот. Врати САМО JSON во облик {"questions":[{"type":"mcq","prompt":"...","options":["...","...","...","..."],"answer":"...","sources":[1]},{"type":"short","prompt":"...","answer":"...","rubric":[{"criterion":"...","points":1}],"sources":[1]}]}`,
     },
   ], questionSchema);
   const out = listOf(res).map((r) => toQuestion(topic.id, chunks, r)).filter(Boolean) as Omit<Question, "id">[];
@@ -106,26 +106,36 @@ const gradeSchema = {
   required: ["rubric", "feedback", "quotes"],
 };
 
+type RawQuote = { source?: unknown; quote?: string };
+type RawItem = { earned?: unknown; points_earned?: unknown; score?: unknown; feedback?: string; quotes?: RawQuote[] };
+type RawGrade = { rubric?: RawItem[]; criteria?: RawItem[]; feedback?: string; quotes?: RawQuote[] };
+
 export const gradeShort: GradeShort = async (question, answer, chunks) => {
   const rubric = question.rubric ?? [{ criterion: question.answer, points: 1 }];
-  const res = await chatJson<{ rubric: { criterion: string; points: number; earned: number }[]; feedback: string; quotes: { source: number; quote: string }[] }>([
+  const res = await chatJson<RawGrade>([
     { role: "system", content: `${MK} Ти си праведен асистент кој оценува студентски одговори според рубрика. Биди краток и конкретен.` },
     {
       role: "user",
-      content: `Прашање: ${question.prompt}\nМодел-одговор: ${question.answer}\nРубрика:\n${rubric.map((r) => `- ${r.criterion} (${r.points} п.)`).join("\n")}\n\nИзвори:\n${sources(chunks)}\n\nОдговор на студентот:\n"""${answer.slice(0, 3000)}"""\n\nЗа секој критериум дај "earned" (0 до поените). "feedback": 1-2 реченици што недостасува. "quotes": до 2 кратки цитати од изворите (број на извор + дословен цитат) што го покажуваат точниот одговор. Врати JSON.`,
+      content: `Прашање: ${question.prompt}\nМодел-одговор: ${question.answer}\nРубрика:\n${rubric.map((r, i) => `${i + 1}. ${r.criterion} (${r.points} п.)`).join("\n")}\n\nИзвори:\n${sources(chunks)}\n\nОдговор на студентот:\n"""${answer.slice(0, 3000)}"""\n\nОцени го одговорот по секој критериум од рубриката, по ред. Врати САМО JSON во точно овој облик:\n{"rubric":[{"criterion":"...","earned":0}],"feedback":"1-2 реченици: што е добро и што недостасува","quotes":[{"source":1,"quote":"дословен краток цитат од изворот"}]}`,
     },
   ], gradeSchema);
-  const got = (res.rubric ?? []) as { earned?: number; score?: number; points_earned?: number }[];
+  const items = (res.rubric ?? res.criteria ?? []) as RawItem[];
+  const num = (v: unknown) => { const n = Number(String(v ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? n : NaN; };
   const graded = rubric.map((r, i) => {
-    const g = got[i];
-    const e = Number(g?.earned ?? g?.points_earned ?? g?.score);
+    const g = items[i];
+    const e = num(g?.earned ?? g?.points_earned ?? g?.score);
     return { ...r, earned: Math.max(0, Math.min(r.points, Number.isFinite(e) ? e : 0)) };
   });
   const total = graded.reduce((s, r) => s + r.points, 0) || 1;
-  const citations: Citation[] = (res.quotes ?? [])
-    .map((q) => ({ c: chunks[q.source - 1], quote: q.quote }))
-    .filter((x) => x.c)
+  const feedback = res.feedback || items.filter((g, i) => g?.feedback && graded[i] && graded[i].earned < graded[i].points).map((g) => g.feedback).slice(0, 2).join(" ")
+    || items.map((g) => g?.feedback).filter(Boolean).slice(0, 1).join("");
+  const quotes = [...(res.quotes ?? []), ...items.flatMap((g) => g?.quotes ?? [])];
+  const seen = new Set<string>();
+  const citations: Citation[] = quotes
+    .map((q) => ({ c: chunks[num(q.source) - 1], quote: String(q.quote ?? "") }))
+    .filter((x) => x.c && x.quote && !seen.has(x.quote) && seen.add(x.quote))
+    .slice(0, 2)
     .map(({ c, quote }) => ({ chunk_id: c.id, source: c.source, page: c.page, quote }));
-  const grade: Grade = { score: graded.reduce((s, r) => s + r.earned, 0) / total, feedback: res.feedback ?? "", rubric: graded, citations };
+  const grade: Grade = { score: graded.reduce((s, r) => s + r.earned, 0) / total, feedback, rubric: graded, citations };
   return grade;
 };

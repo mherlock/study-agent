@@ -58,6 +58,13 @@ export const mk = {
     start: "Започни денешна сесија",
     mock: "Пробен испит",
     report: "Го полагав испитот",
+    lessonsTitle: "Лекции по денови",
+    lessonsLoading: "Агентот ги подготвува лекциите… (до 2 минути, само првиот пат)",
+    lessonsAi: (model: string) => `Напишано од AI (${model}) според твојот план`,
+    lessonsCode: "Автоматски план (AI моментално не е достапен)",
+    lessonsMore: "Прикажи ги сите денови",
+    lessonsLess: "Прикажи помалку",
+    lessonDay: (iso: string) => `${DAYS[d(iso).getUTCDay()]}, ${d(iso).getUTCDate()} ${MONTHS[d(iso).getUTCMonth()]}`,
   },
   practice: {
     yourAnswer: "Твој одговор",

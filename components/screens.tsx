@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { mk } from "@/lib/i18n/mk";
-import type { AnswerResponse, CourseResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
+import type { AnswerResponse, CourseResponse, LessonPlanResponse, MockExam, PlanItem, PlanResponse, PublicQuestion, Topic } from "@/lib/types";
 import { BigHeader, Button, Card, Chip, ErrorNote, Grow, LETTERS, Option, Spinner, TopBar } from "@/components/ui";
 import { GradeCard } from "@/components/QuestionCard";
 
@@ -119,6 +119,59 @@ export function Diagnostic({ courseId, topics, onBack, onDone }: { courseId: str
   );
 }
 
+// Day-by-day lessons (Qwen writes them; code picked the topics). Cached per course, exam date and
+// mastery in localStorage, so going back to the plan does not call the model again.
+function LessonPlanCard({ courseId, examDate, signature }: { courseId: string; examDate: string; signature: string }) {
+  const key = `lessons:${courseId}:${examDate}:${signature}`;
+  const cached = () => {
+    const hit = typeof window !== "undefined" ? localStorage.getItem(key) : null;
+    return hit ? (JSON.parse(hit) as LessonPlanResponse) : null;
+  };
+  const [lp, setLp] = useState<LessonPlanResponse | null>(cached);
+  const [err, setErr] = useState(false);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (typeof window !== "undefined" && localStorage.getItem(key)) return;
+    let live = true;
+    api.lessonPlan({ courseId, examDate }).then((r) => {
+      if (!live) return;
+      setLp(r);
+      if (r.source === "ai") localStorage.setItem(key, JSON.stringify(r));
+    }).catch(() => live && setErr(true));
+    return () => { live = false; };
+  }, [key, courseId, examDate]);
+  if (err) return null;
+  const days = lp ? (all ? lp.days : lp.days.slice(0, 3)) : [];
+  return (
+    <Card className="mt-[18px] flex flex-col gap-3">
+      <div className="text-base font-semibold">{mk.plan.lessonsTitle}</div>
+      {!lp && <Spinner label={mk.plan.lessonsLoading} />}
+      {lp && (
+        <>
+          <div className={`text-xs ${lp.source === "ai" ? "text-primary-ink" : "text-muted"}`}>{lp.source === "ai" ? mk.plan.lessonsAi(lp.model ?? "Qwen") : mk.plan.lessonsCode}</div>
+          {days.map((day) => (
+            <div key={day.date} className="flex flex-col gap-1.5 border-t border-line pt-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className={`text-sm font-semibold ${day.mock ? "text-weak-ink" : ""}`}>{day.title}</span>
+                <span className="shrink-0 text-xs text-muted">{mk.plan.lessonDay(day.date)} · {mk.plan.minutes(day.minutes)}</span>
+              </div>
+              {[...day.lectures, ...day.exercises].map((l) => <div key={l} className="text-[13px] leading-[1.4] text-ink2">{l}</div>)}
+              <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[13px] leading-[1.45] text-ink2">
+                {day.tasks.map((t, k) => <li key={k}>{t}</li>)}
+              </ul>
+            </div>
+          ))}
+          {lp.days.length > 3 && (
+            <button type="button" onClick={() => setAll(!all)} className="cursor-pointer self-start py-1 text-[13px] font-semibold text-primary">
+              {all ? mk.plan.lessonsLess : mk.plan.lessonsMore}
+            </button>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
 // ---------- 3. Plan ----------
 export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, onRestart }: {
   res: PlanResponse; data: CourseResponse; examDate: string;
@@ -187,6 +240,7 @@ export function PlanView({ res, data, examDate, onStartToday, onMock, onReport, 
           <div className="text-xs text-muted">{mk.plan.mockEvery}</div>
         </Card>
       )}
+      <LessonPlanCard courseId={data.course.id} examDate={examDate} signature={res.mastery.map((m) => `${m.topic_id}:${Math.round(m.score * 100)}`).join(",")} />
       <Grow />
       <div className="mt-[18px] flex flex-col gap-2.5">
         <Button onClick={() => (firstTopic ? onStartToday(data.topics.find((x) => x.id === firstTopic.topic_id) ?? null) : onMock())}>{mk.plan.start}</Button>

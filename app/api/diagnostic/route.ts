@@ -1,4 +1,4 @@
-// POST /api/diagnostic: 2 bank questions per topic (prefer MCQ: fast, no LLM), shuffled.
+// POST /api/diagnostic: 2 bank questions per topic (every topic covered) (prefer MCQ: fast, no LLM), shuffled.
 import { fail, readBody, need } from "@/lib/api";
 import { db, getCourse, shuffle } from "@/lib/server";
 import { toPublic } from "@/lib/questions";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
         picked.push(q);
       }
     }
-    const res: DiagnosticResponse = { questions: shuffle(picked).slice(0, 10).map(toPublic) };
+    const res: DiagnosticResponse = { questions: shuffle(picked).map(toPublic) };
     return Response.json(res);
   } catch (e) {
     return fail(e);

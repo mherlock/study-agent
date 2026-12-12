@@ -60,7 +60,8 @@ export async function POST(req: Request) {
     }
 
     await sb.from("attempts").insert({ user_id: user, question_id: question.id, answer, score, feedback });
-    const m = await updateMastery(user, question.topic_id, score);
+    const k = Number.isInteger(body.diagnosticIndex) ? Math.max(0, body.diagnosticIndex!) : undefined;
+    const m = await updateMastery(user, question.topic_id, score, k);
     citations = citations.map((c) => ({ ...c, full: chunks.find((k) => k.id === c.chunk_id)?.content }));
     const res: AnswerResponse = { score, feedback, correctAnswer: question.answer, rubric, citations, mastery: { topic_id: question.topic_id, ...m } };
     return Response.json(res);

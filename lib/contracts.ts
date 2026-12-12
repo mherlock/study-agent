@@ -12,6 +12,6 @@ export type GradeShort = (question: Question, answer: string, chunks: RetrievedC
 
 // ---- Person 3: data and logic ----
 // m_new = m_old + 0.3 * (score - m_old)
-export type UpdateMastery = (userId: UUID, topicId: UUID, score: number) => Promise<{ before: number; after: number }>;
+export type UpdateMastery = (userId: UUID, topicId: UUID, score: number, diagnosticIndex?: number) => Promise<{ before: number; after: number }>;
 // priority = exam_weight * (1 - mastery); most minutes to highest priority; a mock every few days.
 export type BuildPlan = (args: { userId: UUID; courseId: UUID; examDate: string; kind: PlanKind; topics: Topic[]; mastery: Mastery[] }) => Plan;

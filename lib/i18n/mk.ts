@@ -68,7 +68,7 @@ export const mk = {
     correct: "Точно",
     wrong: (a: string) => `Точниот одговор е: ${a}`,
     tipFull: (t: string) => t,
-    source: (s: string, page: number | null) => `Извор: ${s}${page ? `, стр. ${page}` : ""}`,
+    source: (s: string, page: number | null) => (s.startsWith("Предавање") ? s : `Извор: ${s}${page ? `, стр. ${page}` : ""}`),
     unverified: "Непроверено (AI без извор)",
     check: "Провери оценување",
     hideCheck: "Сокриј оценување",

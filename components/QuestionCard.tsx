@@ -1,7 +1,8 @@
 "use client";
 // Grade display shared by practice and the mock exam (design: Practice screen).
 import { mk } from "@/lib/i18n/mk";
-import type { AnswerResponse } from "@/lib/types";
+import { useState } from "react";
+import type { AnswerResponse, Citation } from "@/lib/types";
 import { Check, Cross, DocIcon } from "@/components/ui";
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
@@ -26,13 +27,7 @@ export function GradeCard({ res, points, details }: { res: AnswerResponse; point
         <div className="text-xs font-semibold text-muted">{mk.practice.correctAnswer}</div>
         <div className="whitespace-pre-line text-sm leading-[1.45] text-ink">{res.correctAnswer}</div>
       </div>
-      {res.citations.length > 0 ? res.citations.slice(0, 1).map((c, i) => (
-        <div key={i} className="flex flex-col gap-1 text-[13px] text-ink2">
-          <div className="text-xs font-semibold text-muted">{mk.practice.whereFrom}</div>
-          <div className="flex items-center gap-2"><DocIcon /><span className="text-primary">{mk.practice.source(c.source, c.page)}</span></div>
-          <p className="m-0 border-l-2 border-line pl-2.5 text-[13px] leading-[1.45] text-muted">„{c.quote}“</p>
-        </div>
-      )) : <div className="text-[13px] text-weak-ink">{mk.practice.unverified}</div>}
+      {res.citations.length > 0 ? <SourceBlock c={res.citations[0]} /> : <div className="text-[13px] text-weak-ink">{mk.practice.unverified}</div>}
       {details && res.rubric && (
         <div className="flex flex-col gap-2.5 border-t border-line pt-3">
           <div className="text-[15px] font-semibold">{mk.practice.rubricTitle}</div>
@@ -48,6 +43,28 @@ export function GradeCard({ res, points, details }: { res: AnswerResponse; point
             </div>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+// Where to check the answer. A source with a web address opens it (at the page for PDFs);
+// otherwise the source name is plain text and the button shows the whole cited passage.
+function SourceBlock({ c }: { c: Citation }) {
+  const [open, setOpen] = useState(false);
+  const url = /^https?:\/\//.test(c.source) ? c.source + (c.page ? `#page=${c.page}` : "") : null;
+  const label = mk.practice.source(url ? c.source.split("/").pop()! : c.source, c.page);
+  return (
+    <div className="flex flex-col gap-1.5 text-[13px] text-ink2">
+      <div className="text-xs font-semibold text-muted">{mk.practice.whereFrom}</div>
+      <div className="flex items-start gap-2"><DocIcon />
+        {url ? <a href={url} target="_blank" rel="noreferrer" className="text-primary underline">{label}</a> : <span className="text-ink2">{label}</span>}
+      </div>
+      <p className="m-0 whitespace-pre-line border-l-2 border-line pl-2.5 text-[13px] leading-[1.45] text-muted">{open && c.full ? c.full : `„${c.quote}“`}</p>
+      {c.full && c.full.length > c.quote.length && (
+        <button type="button" onClick={() => setOpen(!open)} className="cursor-pointer self-start py-1 text-[13px] font-semibold text-primary underline">
+          {open ? mk.practice.hideSource : mk.practice.showSource}
+        </button>
       )}
     </div>
   );

@@ -77,6 +77,8 @@ export const mk = {
     correctAnswer: "Точен одговор",
     whereFrom: "Каде да провериш",
     aiFeedback: "Коментар од агентот",
+    showSource: "Прикажи го целиот извор",
+    hideSource: "Сокриј го изворот",
     masteryOf: (topic: string) => `Знаење: ${topic}`,
     next: "Следно прашање",
     done: "Назад кон планот",
